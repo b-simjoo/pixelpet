@@ -64,14 +64,32 @@ Nearly all of it can be switched off in the settings, and much of it has a slide
 
 The films show the real program on a made-up desktop: `docs/scenes.py`.
 
-## Run
+## Install
+
+Take the newest file from [Releases](https://github.com/b-simjoo/pixelpet/releases/latest):
+
+| System | File | |
+| --- | --- | --- |
+| Windows 10, 11 | `…-setup.exe` | needs no administrator; `…-windows-x64.zip` runs without installing |
+| macOS, Apple silicon | `…-macos-arm64.zip` | macOS blocks the first start: see [On a Mac](#on-a-mac) |
+| Debian 13, Ubuntu 24.04 or newer | `.deb` | `sudo apt install ./pixelpet_*.deb` |
+| Fedora, openSUSE Tumbleweed | `.rpm` | `sudo dnf install ./pixelpet-*.rpm`, or `sudo zypper install --allow-unsigned-rpm ./pixelpet-*.rpm` |
+| Arch | `.pkg.tar.zst` | `sudo pacman -U pixelpet-*.pkg.tar.zst` |
+| Other Linux, x86-64 | `.AppImage` | `chmod +x PixelPet-*.AppImage`, then start it |
+
+Nothing is signed by a known publisher, so Windows and macOS ask before the first start. On Windows: "More info", then "Run anyway".
+On Linux the cat knows your windows only on KDE Plasma 6 with Wayland.
+
+Starting it a second time opens the settings. They are also in the menu: right-click the cat or its tray icon.
+
+## Run from source
 
 ```bash
 python3 pet.py
 ```
 
-Linux needs PyQt6, numpy, and `parec`, `pacat` and `pactl` for sound; `python3-gi` with Atspi lets the cat see buttons and typing.
-On a Mac, build the app: see below.
+Linux needs Python 3.12, PyQt6, numpy, and `parec`, `pacat` and `pactl` for sound; `python3-gi` with Atspi lets the cat see buttons and typing.
+On a Mac, build the app: see [On a Mac](#on-a-mac).
 
 On Windows, with Python 3.13 or newer from python.org:
 
@@ -83,10 +101,7 @@ py -m venv .venv
 
 `pythonw` instead of `python` starts it without a console window.
 
-Starting it a second time opens the settings. They are also in the menu: right-click the cat or its tray icon.
-
-Without Python: every successful run of the "Build" workflow on GitHub keeps `PixelPet.app` (Apple silicon) and a folder with
-`PixelPet.exe` under its artifacts. Neither is signed by a known publisher, so macOS and Windows ask before the first start.
+`python3 build_linux.py` makes the packages for Linux, `python build_windows.py --installer` the program and installer for Windows.
 
 ## On a Mac
 
@@ -132,7 +147,7 @@ optional.
 - **VS Code** (`vscode/`): the cat comes into the editor. `python3 vscode/build.py`, then
   `code --install-extension vscode/pixelpet.vsix`.
 - **Firefox** (`firefox/`): the cat walks on web pages. `python3 firefox/install.py`, then load `firefox/manifest.json` in
-  `about:debugging`. `python3 firefox/build.py` packs it for signing.
+  `about:debugging`. Installed from a package or with the Windows installer, the first step is done already. `python3 firefox/build.py` packs it for signing.
 
 ## Privacy
 

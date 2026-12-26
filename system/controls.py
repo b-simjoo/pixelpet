@@ -3,9 +3,11 @@ import json
 import os
 import time
 
+from PyQt6.QtCore import QCoreApplication, QTimer
+
 from play import FISH, YARN
 
-COMMANDS = ("status", "portal", "mess", "toss", "look", "focus", "settings")
+COMMANDS = ("status", "portal", "mess", "toss", "look", "focus", "settings", "quit")
 
 
 class Controls:
@@ -50,6 +52,10 @@ class Controls:
     def do_settings(self):
         """Open the settings."""
         self.panel()
+
+    def do_quit(self):
+        """End, as the menu does. The installer for Windows asks for it."""
+        QTimer.singleShot(200, QCoreApplication.quit)      # after the answer
 
     def do_portal(self):
         """Open a portal now, as the menu does."""

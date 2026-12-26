@@ -42,7 +42,15 @@ Only what the user does (dropping, throwing, a hunt or game that ends in the air
 ## Tests
 `python3 tests/run.py [name ...]` runs `tests/test_*.py`, each a plain script, several at a time. `test_mac.py` and `test_hands.py` use stand-ins for Apple's frameworks and prove nothing about macOS.
 
-`.github/workflows/build.yml` runs them on Linux, builds for macOS and Windows, starts what it built (`tests/smoke.py`), and makes a release from a tag `v*`.
+`.github/workflows/build.yml` runs them on Linux, builds everything for all systems, installs and starts it (`tests/smoke.py`, `tests/install.sh` in
+containers, `tests/setup_windows.py`), and makes a release from a tag `v*`, which must be `VERSION` in `build_mac.py`; its text is `.github/release.md`.
+
+## Packages
+`build_linux.py`: `.deb`, `.rpm`, Arch (the program as it is, with the distribution's Python) and, in an old container, the AppImage (PyInstaller; there
+`FROZEN` in `system/linux.py`: `elements.py` runs with the system's `python3`). A new file of the program must be in `stage()` and, if it is not Python, in `appimage()`.
+`build_windows.py --installer`: `dist/PixelPet`, with `PixelPetFirefox.exe` as Firefox's helper, and the installer from `build_windows.iss`, which asks a running
+cat to go (`--tell quit`) and takes the autostart entry away again.
+Talk to a running pet on Linux: `python3 pet.py --tell status`, as on the other systems.
 
 ## macOS
 Setup: `python3 -m venv .venv && .venv/bin/pip install -r requirements.txt`, then `.venv/bin/python pet.py`.
@@ -131,4 +139,4 @@ not pass, and it knows nothing about scaling, cloaked windows, the taskbar and t
 ### Later
 1. UI Automation for controls, caret and eating words, in a process of its own like `mac_hands.py`; then empty `MISSING`.
 2. The bent light: `Windows.Graphics.Capture` of the small area; portals work without it.
-3. `build_windows.py` makes `dist/PixelPet` (PyInstaller). It must still serve Firefox as its host; an installer.
+3. A signature, so that Windows does not warn.

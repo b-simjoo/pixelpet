@@ -1,9 +1,12 @@
 #!/usr/bin/env python3
 """Makes dist/PixelPet with PixelPet.exe in it. Run on Windows: .venv\\Scripts\\pip install pyinstaller, then .venv\\Scripts\\python build_windows.py
 
-The folder can be put anywhere and needs no Python. Firefox still wants the Python version: it starts firefox/host.py.
+The folder can be put anywhere and needs no Python. "--installer" also makes dist/PixelPet-VERSION-setup.exe from it, with Inno Setup 6
+(jrsoftware.org) and build_windows.iss; only that one tells Firefox where its helper is.
 """
+import json
 import os
+import shutil
 import struct
 import subprocess
 import sys
@@ -14,6 +17,7 @@ from build_mac import HERE, NAME, VERSION, tiles
 
 OTHERS = ("system.linux", "system.linux_sound", "system.mac", "system.mac_sound", "system.mac_hands", "PyQt6.QtDBus", "gi", "idle",
           "elements", "tkinter")
+HELPER = "PixelPetFirefox"
 
 
 def icon(folder):
@@ -45,13 +49,41 @@ def about(folder):
     return out
 
 
+def freeze(tmp, name, script, *how):
+    subprocess.run([sys.executable, "-m", "PyInstaller", "--noconfirm", "--clean", "--name", name, "--version-file", about(tmp),
+                    "--workpath", Path(tmp, "work"), "--specpath", tmp, *how, script],
+                   check=True, env={k: v for k, v in os.environ.items() if k != "QT_QPA_PLATFORM"})
+
+
+def helper(tmp, folder):
+    """Firefox starts a program with a console, so it is one of its own; the Python inside is the same."""
+    freeze(tmp, HELPER, HERE / "firefox" / "host.py", "--console", "--distpath", tmp)
+    shutil.copytree(Path(tmp, HELPER), folder, dirs_exist_ok=True)
+    (folder / "firefox.json").write_text(json.dumps({
+        "name": "io.github.pixelpet", "description": NAME, "path": f"{HELPER}.exe", "type": "stdio",
+        "allowed_extensions": ["pixelpet@pixelpet.local"]}, indent=2))
+
+
+def installer(tmp):
+    """Inno Setup is not on the PATH."""
+    places = [os.environ.get(v, "") for v in ("ProgramFiles(x86)", "ProgramFiles", "LOCALAPPDATA")]
+    found = [p for p in (Path(place, sub, "ISCC.exe") for place in places if place for sub in ("Inno Setup 6", "Programs/Inno Setup 6")) if p.exists()]
+    if not found:
+        sys.exit("No Inno Setup 6 here.")
+    subprocess.run([found[0], "/Qp", f"/DVersion={VERSION}", f"/DIcon={Path(tmp, 'icon.ico')}", HERE / "build_windows.iss"], check=True)
+    print(HERE / "dist" / f"{NAME}-{VERSION}-setup.exe")
+
+
 def main():
     with tempfile.TemporaryDirectory() as tmp:
-        subprocess.run([sys.executable, "-m", "PyInstaller", "--noconfirm", "--clean", "--windowed", "--name", NAME, "--icon", icon(tmp),
-                        "--version-file", about(tmp), "--workpath", tmp, "--specpath", tmp, "--distpath", HERE / "dist", "--paths", HERE,
-                        *(f"--exclude-module={m}" for m in OTHERS), HERE / "pet.py"],
-                       check=True, env={k: v for k, v in os.environ.items() if k != "QT_QPA_PLATFORM"})
-    print(HERE / "dist" / NAME / f"{NAME}.exe")
+        folder = HERE / "dist" / NAME
+        freeze(tmp, NAME, HERE / "pet.py", "--windowed", "--icon", icon(tmp), "--distpath", HERE / "dist", "--paths", HERE,
+               *(f"--exclude-module={m}" for m in OTHERS))
+        helper(tmp, folder)
+        (folder / "LICENSE.txt").write_bytes((HERE / "LICENSE").read_bytes())
+        print(folder / f"{NAME}.exe")
+        if "--installer" in sys.argv:
+            installer(tmp)
 
 
 if __name__ == "__main__":

@@ -7,8 +7,8 @@ import sys
 import time
 from pathlib import Path
 
-from PyQt6.QtCore import QObject, QProcess, QTimer, pyqtClassInfo, pyqtSlot
-from PyQt6.QtDBus import QDBusConnection, QDBusInterface, QDBusVariant
+from PyQt6.QtCore import QCoreApplication, QObject, QProcess, QTimer, pyqtClassInfo, pyqtSlot
+from PyQt6.QtDBus import QDBusConnection, QDBusInterface, QDBusMessage, QDBusVariant
 
 from beat import Listener
 from idle import Idle
@@ -31,10 +31,16 @@ AUTOSTART = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config")) / "
 MISSING, NOTES = frozenset(), {}
 TAPS_CLICK = False
 CAN_ASK = False
+FROZEN = bool(getattr(sys, "frozen", False))    # the AppImage, see build_linux.py
 TRAY_OPENS_PANEL = True
 
 
 def prepare():
+    if FROZEN:                              # programs that we start must find their own libraries, not ours
+        before = os.environ.pop("LD_LIBRARY_PATH_ORIG", None)
+        os.environ.pop("LD_LIBRARY_PATH", None)
+        if before:
+            os.environ["LD_LIBRARY_PATH"] = before
     os.environ.setdefault("PIXELPET_PLATFORM", "xcb")
     # Wayland does not let a window place itself; XWayland does
     os.environ["QT_QPA_PLATFORM"] = os.environ["PIXELPET_PLATFORM"]
@@ -63,8 +69,18 @@ def bring_up(widget):
 
 
 def tell(words):
-    print("Use: gdbus call --session -d io.github.pixelpet -o /pet -m io.github.pixelpet.status", file=sys.stderr)
-    return 1
+    """pet.py --tell status | look | portal | focus 1 | mess 12 | toss ball 700 -600 | quit"""
+    app = QCoreApplication.instance() or QCoreApplication([])  # noqa: F841
+    name, *args = words or ["status"]
+    args = [int(w) if w.lstrip("-").isdigit() else w for w in args]
+    if name == "focus":
+        args = [bool(a) for a in args]
+    reply = QDBusInterface(SERVICE, "/pet", SERVICE, QDBusConnection.sessionBus()).call(name, *args)
+    if reply.type() == QDBusMessage.MessageType.ErrorMessage:
+        print(reply.errorMessage(), file=sys.stderr)
+        return 1
+    print(*reply.arguments())
+    return 0
 
 
 @pyqtClassInfo("D-Bus Interface", SERVICE)
@@ -99,7 +115,7 @@ class Bridge(QObject, Controls):
         QDBusInterface("org.kde.KWin", "/Scripting", "org.kde.kwin.Scripting",
                        self.bus).call("unloadScript", WATCHER)
 
-    # D-Bus: gdbus call --session -d io.github.pixelpet -o /pet -m io.github.pixelpet.status
+    # D-Bus, for pet.py --tell
     @pyqtSlot(str, result=str)
     def report(self, text):
         return json.dumps(self.feed(json.loads(text)))
@@ -115,6 +131,10 @@ class Bridge(QObject, Controls):
     @pyqtSlot()
     def settings(self):
         QTimer.singleShot(0, self.panel)       # after the answer
+
+    @pyqtSlot(name="quit")
+    def leave(self):
+        self.do_quit()
 
     @pyqtSlot(bool, name="focus")
     def set_focus(self, on):
@@ -162,7 +182,7 @@ class Access(QObject):
         self.proc = QProcess(self)
         self.proc.setProcessChannelMode(QProcess.ProcessChannelMode.ForwardedErrorChannel)
         self.proc.readyReadStandardOutput.connect(self.read)
-        self.proc.start(sys.executable, [str(HERE / "elements.py")])
+        self.proc.start("python3" if FROZEN else sys.executable, [str(HERE / "elements.py")])
         if typing:
             self.send(watch=True)
         if boxes:
@@ -225,6 +245,12 @@ def screen_locked():
     return bool(reply) and reply[0] is True
 
 
+def _command():
+    if FROZEN:
+        return f'"{os.environ.get("APPIMAGE") or sys.executable}"'
+    return f'python3 "{HERE / "pet.py"}"'
+
+
 def autostart_on():
     return AUTOSTART.exists()
 
@@ -233,7 +259,7 @@ def set_autostart(on):
     if on:
         AUTOSTART.parent.mkdir(parents=True, exist_ok=True)
         AUTOSTART.write_text("[Desktop Entry]\nType=Application\nName=PixelPet\n"
-                             f'Exec=python3 "{HERE / "pet.py"}"\nX-KDE-autostart-after=panel\n')
+                             f'Exec={_command()}\nX-KDE-autostart-after=panel\n')
     else:
         AUTOSTART.unlink(missing_ok=True)
 

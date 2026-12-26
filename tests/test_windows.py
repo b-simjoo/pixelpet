@@ -141,7 +141,7 @@ def ask(line):
 
 
 assert json.loads(ask(b'["status"]'))["state"] == b.state
-assert ask(b'["quit"]').startswith("error") and ask(b'nonsense').startswith("error")
+assert ask(b'["explode"]').startswith("error") and ask(b'nonsense').startswith("error")
 opened = []; pet.bridge.panel = lambda: opened.append(1)
 other = subprocess.Popen([sys.executable, "-B", "-c", """
 import json, sys
