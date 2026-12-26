@@ -11,6 +11,59 @@ hunts the pointer, naps in its house, nods to your music, and leaves you in peac
 | macOS | works, some parts still to be tried; see `CLAUDE.md` |
 | Windows 10 and 11 | first version, tried on Windows 10; see `CLAUDE.md` |
 
+## What it does
+
+Nearly all of it can be switched off in the settings, and much of it has a slider for how often or how much.
+
+### With you
+
+<table>
+<tr>
+<td width="50%" valign="top"><img src="docs/petting.gif" width="100%" alt="The pointer strokes the cat, hearts rise, it lies down and rolls onto its back"><br><b>Pet it</b> with the wheel over it. It purrs, and in the end shows its belly.</td>
+<td width="50%" valign="top"><img src="docs/hunt.gif" width="100%" alt="The cat crouches, jumps at the pointer, hangs from it and swings"><br><b>Tease it</b> by waving the pointer nearby: it creeps up, pounces and hangs on. A click or a good shake makes it let go.</td>
+</tr>
+<tr>
+<td width="50%" valign="top"><img src="docs/carry.gif" width="100%" alt="The cat is carried by the scruff of its neck into its house and falls asleep there"><br><b>Pick it up</b> by dragging. Drop it on its house and it stays in for a while.</td>
+<td width="50%" valign="top"><img src="docs/ball.gif" width="100%" alt="A ball of wool is thrown, the cat runs after it and brings it back"><br><b>Throw</b> the ball or a fish from its menu. It fetches the ball, and eats the fish.</td>
+</tr>
+<tr>
+<td width="50%" valign="top"><img src="docs/tricks.gif" width="100%" alt="The cat turns a somersault, then gets dizzy"><br><b>Click twice</b> for a somersault; too many clicks, and it is offended. Draw circles around it, and it gets dizzy.</td>
+<td width="50%" valign="top"><img src="docs/music.gif" width="100%" alt="The cat wears headphones and nods beside a music player"><br><b>Play music.</b> It puts on headphones and nods to the beat.</td>
+</tr>
+</table>
+
+### On your desktop
+
+<table>
+<tr>
+<td width="50%" valign="top"><img src="docs/windows.gif" width="100%" alt="The cat jumps from window to window and walks along their edges"><br><b>Lives on your windows.</b> It walks along their edges, takes aim, and jumps from one to the next.</td>
+<td width="50%" valign="top"><img src="docs/portals.gif" width="100%" alt="The cat walks into a portal and comes out of another one on the window across"><br><b>Opens portals</b> when the way is long. Its eyes glow, and it walks through.</td>
+</tr>
+<tr>
+<td width="50%" valign="top"><img src="docs/typing.gif" width="100%" alt="The cat sits beside a text window with a small keyboard and types along"><br><b>Types along</b> on a keyboard of its own while you write.</td>
+<td width="50%" valign="top"><img src="docs/web.gif" width="100%" alt="The cat jumps between boxes of a web page and then watches the video in it"><br><b>Walks on web pages,</b> and lies down in front of a video. In Firefox, with the extension below.</td>
+</tr>
+<tr>
+<td width="50%" valign="top"><img src="docs/tug.gif" width="100%" alt="The cat pulls a window to the left, then back to the right"><br><b>Tugs at windows.</b> Off until you allow mischief in the settings.</td>
+<td width="50%" valign="top"><img src="docs/mess.gif" width="100%" alt="The cat fetches toys until the desktop is covered, then they are swept away"><br><b>Makes a mess</b> with its toys while you are away, if you allow it. The menu sweeps them up.</td>
+</tr>
+</table>
+
+### By itself
+
+<table>
+<tr>
+<td width="50%" valign="top"><img src="docs/washing.gif" width="100%" alt="The cat licks its paw, ear, chest, back, legs, belly and tail, turning every way"><br><b>Washes</b> all over: paw, ear, chest, back, legs, belly and tail.</td>
+<td width="50%" valign="top"><img src="docs/sleep.gif" width="100%" alt="The cat kneads its bed, sleeps with a night cap and enjoys being petted meanwhile"><br><b>Sleeps.</b> It kneads its bed first, and wears a cap at night. Petting does not wake it; three quick clicks do.</td>
+</tr>
+<tr>
+<td width="50%" valign="top"><img src="docs/focus.gif" width="100%" alt="The cat sleeps in its house while somebody writes; at 10:25 it comes and calls"><br><b>Lets you focus.</b> It goes home and sleeps while you work, and calls you when it is time for a break.</td>
+<td width="50%" valign="top"><img src="docs/looks.gif" width="100%" alt="The same cat in eight colours, from ginger to pink"><br><b>Looks as you like.</b> Eight ready-made cats, and a colour for every part.</td>
+</tr>
+</table>
+
+The films show the real program on a made-up desktop: `docs/scenes.py`.
+
 ## Run
 
 ```bash
@@ -68,19 +121,11 @@ Privacy & Security. An app you built yourself is not blocked.
 **From source.** After a build, `.venv/bin/python pet.py` runs the cat without the app; moving windows, buttons, typing and music
 work only in the app.
 
-## With the cat
-
-- **Pet** it with the wheel over it; it purrs, and in the end shows its belly. It enjoys that in its sleep, too.
-- **Pick it up** by dragging. Drop it on its house and it stays in for a while.
-- **Tease** it by waving the pointer nearby: it creeps up, pounces and hangs on. A click or a good shake makes it let go.
-- **Click** twice for a somersault. Too many clicks, and it is offended.
-- **Throw** the ball or a fish from its menu.
-
 ## Focus
 
 Start it from the menu. The cat goes home and sleeps, and what you chose in the settings stops. When time is up it comes to you and
 meows; click it, pet it or walk away, and the break begins. Put the cat back into its house to start the next round. The timer is
-optional, and so is nearly everything else about it.
+optional.
 
 ## Extensions
 

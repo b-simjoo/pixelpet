@@ -19,7 +19,8 @@ A small pixel-art cat that lives on the user's windows. Runs on KDE Plasma
 - `firefox/`: extension, `host.py` (started by Firefox, joins it to the pet) and `install.py`; `web.py` is the pet's end. Only shapes and
   "a video plays" leave the page: never addresses, titles or text.
   A change in `firefox/*.js` needs a new signature from Mozilla, so prefer to fix things in `web.py`.
-- `docs/banner.py` draws `docs/banner.gif` for the README with the pet's own sprites (needs Pillow): run it again when the cat looks different.
+- `docs/banner.py` draws the README's banner, `docs/scenes.py [name ...]` films what the pet can do: the real brain and drawing on a made-up desktop
+  (both need Pillow). Run them again when the cat looks or acts differently.
 - `vscode/`: the extension; it finds the pet at `$XDG_RUNTIME_DIR/pixelpet.sock` or `/tmp/pixelpet.sock`.
 
 ## Settings

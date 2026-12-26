@@ -195,38 +195,45 @@ class Story:
         for name, since, x, y in self.icons:
             if 0 <= now - since < .9:
                 p.drawImage(x, round(y - 14 * (now - since)), fine.plain(sprites.icon(name)))
-        for i, cut in enumerate((5, 3, 2, 1, 1)):       # round corners
-            for x, y in ((0, i), (W - cut, i), (0, H - 1 - i), (W - cut, H - 1 - i)):
-                p.setCompositionMode(QPainter.CompositionMode.CompositionMode_Clear)
-                p.fillRect(QRect(x, y, cut, 1), Qt.GlobalColor.transparent)
+        round_corners(p, W, H)
         p.end()
         return img
 
 
 def pixels(img):
     img = img.convertToFormat(QImage.Format.Format_RGBA8888)
-    return np.frombuffer(img.constBits().asstring(W * H * 4), np.uint8).reshape(H, W, 4)
+    w, h = img.width(), img.height()
+    return np.frombuffer(img.constBits().asstring(w * h * 4), np.uint8).reshape(h, w, 4)
+
+
+def round_corners(p, w, h):
+    p.setCompositionMode(QPainter.CompositionMode.CompositionMode_Clear)
+    for i, cut in enumerate((5, 3, 2, 1, 1)):
+        for x, y in ((0, i), (w - cut, i), (0, h - 1 - i), (w - cut, h - 1 - i)):
+            p.fillRect(QRect(x, y, cut, 1), Qt.GlobalColor.transparent)
+
+
+def save(pictures, path, zoom=ZOOM):
+    """A film that starts again and again. One palette for all of it, else the colours flicker; the last entry is see-through."""
+    pictures = np.stack([pixels(img) for img in pictures])
+    colours, which, often = np.unique(pictures[..., :3] @ np.array([1 << 16, 1 << 8, 1]), return_inverse=True, return_counts=True)
+    colours = (colours[:, None] >> [16, 8, 0]) & 255
+    best = np.argsort(-often)[:255]                 # more only where things shine or turn, all rare
+    near = np.array([np.argmin(((c - colours[best]) ** 2).sum(1)) for c in colours])
+    which = np.where(pictures[..., 3] > 0, near[which.reshape(pictures.shape[:3])], 255).astype(np.uint8)
+    out = []
+    for rows in which.repeat(zoom, 1).repeat(zoom, 2):
+        out.append(Image.fromarray(rows, "P"))
+        out[-1].putpalette(colours[best].astype(np.uint8).tobytes().ljust(768, b"\0"))
+    out[0].save(path, save_all=True, append_images=out[1:], duration=1000 // FPS, loop=0, transparency=255, disposal=1, optimize=False)
+    print(f"{path.name}: {len(out) / FPS:.1f} s, {path.stat().st_size // 1024} KB")
 
 
 def main():
     app = QGuiApplication([])  # noqa: F841
     story = Story()
     story.tell()
-    pictures = [pixels(story.frame(n)) for n in range(len(story.cat))]
-    # one palette for all of them, else the colours flicker; the last entry is see-through
-    pictures = np.stack(pictures)
-    colours, which, often = np.unique(pictures[..., :3] @ np.array([1 << 16, 1 << 8, 1]), return_inverse=True, return_counts=True)
-    colours = (colours[:, None] >> [16, 8, 0]) & 255
-    best = np.argsort(-often)[:255]                 # the glow of the eyes makes some more, all rare
-    near = np.argmin(((colours[:, None] - colours[best]) ** 2).sum(2), 1)
-    which = np.where(pictures[..., 3] > 0, near[which.reshape(pictures.shape[:3])], 255).astype(np.uint8)
-    out = []
-    for rows in which.repeat(ZOOM, 1).repeat(ZOOM, 2):
-        out.append(Image.fromarray(rows, "P"))
-        out[-1].putpalette(colours[best].astype(np.uint8).tobytes().ljust(768, b"\0"))
-    out[0].save(HERE / "banner.gif", save_all=True, append_images=out[1:], duration=1000 // FPS, loop=0,
-                transparency=255, disposal=1, optimize=False)
-    print(len(out), "frames,", len(colours), "colours,", (HERE / "banner.gif").stat().st_size // 1024, "KB")
+    save([story.frame(n) for n in range(len(story.cat))], HERE / "banner.gif")
 
 
 if __name__ == "__main__":
