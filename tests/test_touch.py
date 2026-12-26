@@ -120,6 +120,8 @@ w, b, run, log = scene(); b.give(YARN); flick(b, run, 1, 0); assert b.ball.held 
 for kind in (YARN, FISH):
     w, b, run, log = resting(kind); flick(b, run, 9, -6)
     assert run(14, until=lambda: b.state in ("bring", "munch")), log
+w, b, run, log = scene(); b.give(YARN); b.throw_ball(900, -400); run(.6, lambda t: b.push_ball(3, -2, b.clock)); assert not b.ball.held and b.ball.vx > 300, b.ball      # a Magic Mouse scrolls while the button is let go
+run(3); b.ball.mouth = False; b.push_ball(9, 0, b.clock); assert b.ball.held and b.ball.swept       # later two fingers take it again
 w, b, run, log = resting(); b.ball.mouth = True; b.push_ball(9, 0, b.clock); b.let_ball(b.clock); assert not b.ball.held and not b.ball.vx
 # left alone: no tricks, asleep in the house, in the air, a cat at play
 w, b, run, log = scene(tricks=False)

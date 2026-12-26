@@ -46,6 +46,7 @@ class Play:
     def init_play(self):
         self.likes = dict.fromkeys(OPTIONS, False)
         self.ball = None
+        self.unswept = 0.0         # until then scrolling does not take the ball
         self.rounds = 0            # fetched in this game
         self.bats = 0
         self.jog = False           # moving while watching
@@ -76,6 +77,7 @@ class Play:
         if math.hypot(vx, vy) < 120:       # a plain click: a little toss
             vx, vy = random.choice((-1, 1)) * 160, -380
         b.held, b.live, b.swept, self.pushes = False, True, False, []
+        self.unswept = self.clock + 0.3
         b.vx, b.vy = max(-1500, min(1500, vx)), max(-1300, min(1300, vy))
         self.leave_alone(60)
 

@@ -209,6 +209,9 @@ class Touch:
         b = self.ball
         if not b or b.mouth or self.state == "munch" or not (dx or dy):
             return
+        if not b.held and self.clock < self.unswept:       # the finger that threw it still slides over the mouse
+            self.unswept = self.clock + 0.3
+            return
         if not b.held:
             self.lowest = b.y if b.on else math.inf    # not down through what it lay on
             self.take_ball()
