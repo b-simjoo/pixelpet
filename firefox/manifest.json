@@ -1,7 +1,7 @@
 {
   "manifest_version": 2,
   "name": "PixelPet",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "A small pixel-art cat walks on your web pages. For the free PixelPet program, which must be installed on this computer.",
   "author": "Behnam Simjoo",
   "homepage_url": "https://github.com/b-simjoo/pixelpet",
