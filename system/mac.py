@@ -14,6 +14,7 @@ import tempfile
 import time
 import weakref
 from collections import deque
+from contextlib import suppress
 from ctypes import c_void_p
 from pathlib import Path
 
@@ -509,6 +510,19 @@ def ask_permission():
         hands().send(ask=True)
 
 
+class _Again(Foundation.NSObject):
+    """The Finder starts no second PixelPet.app: it tells the one that runs."""
+
+    def initWithCall_(self, call):
+        self = objc.super(_Again, self).init()
+        self.call = call
+        return self
+
+    @objc.typedSelector(b"v@:@@")
+    def again_reply_(self, event, reply):
+        self.call()
+
+
 class Bridge(QObject, Controls):
     """Asks for the window list many times a second, and listens to pet.py --tell."""
 
@@ -529,13 +543,24 @@ class Bridge(QObject, Controls):
 
     def start(self):
         path = control_path()
-        if _connect(path):
+        link = _connect(path)
+        if link:                                 # started again: show the settings
+            with link, suppress(OSError):
+                link.settimeout(1)
+                link.sendall(b'["settings"]\n')
+                link.recv(100)
             return False
         QLocalServer.removeServer(path)          # left over from a crash
         if not self.server.listen(path):
             print("No control socket:", self.server.errorString(), file=sys.stderr)
+        self.again = _Again.alloc().initWithCall_(lambda: self.panel())
+        QTimer.singleShot(500, self.answer_finder)       # AppKit puts its own there when the app begins to run
         self.load()
         return True
+
+    def answer_finder(self):
+        Foundation.NSAppleEventManager.sharedAppleEventManager().setEventHandler_andSelector_forEventClass_andEventID_(
+            self.again, b"again:reply:", int.from_bytes(b"aevt"), int.from_bytes(b"rapp"))
 
     def load(self):
         self.timer.start()
@@ -580,8 +605,7 @@ class Bridge(QObject, Controls):
         reply = self.feed({**self.windows(), "c": [pos.x(), pos.y()]})
         heirs, self.heirs = self.heirs, []
         for heir in heirs:
-            for b in (self.brain, *self.others()):
-                b.inherit(*heir)
+            self.brain.inherit(*heir)
         if self.timer.interval() != reply["tick"]:
             self.timer.setInterval(reply["tick"])
         if "id" in reply:

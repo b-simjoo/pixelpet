@@ -54,14 +54,17 @@ view = lambda c_void_p: types.SimpleNamespace(window=lambda: natives.setdefault(
 given = []
 front = types.SimpleNamespace(processIdentifier=lambda: 20, isTerminated=lambda: False, activateWithOptions_=given.append)
 policy = []
+finder = []
 app = types.SimpleNamespace(setActivationPolicy_=policy.append, activateIgnoringOtherApps_=lambda y: None,
                             isActive=lambda: True, yieldActivationToApplication_=lambda a: None)
 for name, content in {
-    "objc": dict(objc_object=view, lookUpClass=None, pyobjc_id=None),
+    "objc": dict(objc_object=view, lookUpClass=None, pyobjc_id=None, super=super, typedSelector=lambda kind: lambda f: f),
     "AppKit": dict(NSSound=types.SimpleNamespace(alloc=lambda: types.SimpleNamespace(initWithData_=Sound)),
                    NSApplication=types.SimpleNamespace(sharedApplication=lambda: app),
                    NSWorkspace=types.SimpleNamespace(sharedWorkspace=lambda: types.SimpleNamespace(frontmostApplication=lambda: front))),
-    "Foundation": dict(NSActivityUserInitiatedAllowingIdleSystemSleep=1, NSProcessInfo=types.SimpleNamespace(
+    "Foundation": dict(NSObject=type("NSObject", (), {"alloc": classmethod(lambda c: c()), "init": lambda self: self}),
+                       NSAppleEventManager=types.SimpleNamespace(sharedAppleEventManager=lambda: types.SimpleNamespace(
+                           setEventHandler_andSelector_forEventClass_andEventID_=lambda *a: finder.append(a))), NSActivityUserInitiatedAllowingIdleSystemSleep=1, NSProcessInfo=types.SimpleNamespace(
         processInfo=lambda: types.SimpleNamespace(beginActivityWithOptions_reason_=lambda o, r: "token"))),
     "Quartz": dict(kCGWindowListOptionOnScreenOnly=1, kCGWindowListExcludeDesktopElements=16, kCGNullWindowID=0,
                    CGWindowListCopyWindowInfo=lambda o, w: state.update(asked=state["asked"] + 1) or state["windows"],
@@ -267,6 +270,9 @@ rects = mac._windows[p][0]; x, y, rw, rh = rects[len(rects) // 2]
 ignores = lambda: natives[int(p.winId())].now["ignores"]
 QCursor.setPos(p.x() + 300, p.y() + 300); run(.1); assert ignores() is True
 assert p.bridge.pointer.interval() == 16
+told = []; p.brain.inherit = lambda *heir: told.append(heir)                  # a Stage Manager picture becomes a window: the real cat hears of it
+p.bridge.listed = time.monotonic() + 9; p.bridge.heirs = [("a", (1, 2, 3, 4), "b")]; p.bridge.poll(); p.bridge.listed = 0.0
+del p.brain.inherit; assert told == [("a", (1, 2, 3, 4), "b")] and p.bridge.heirs == [], told
 QCursor.setPos(p.x() + 600 if p.x() < 400 else 0, 0); run(.1); assert p.bridge.pointer.interval() == (16 if p.geometry().adjusted(-200, -200, 200, 200).contains(QCursor.pos()) else 50)
 QCursor.setPos(p.x() + x + 1, p.y() + y + 1); run(.1); assert ignores() is False, (rects, QCursor.pos())
 state["button"] = True; QCursor.setPos(p.x() + 300, p.y() + 300); run(.1); assert ignores() is False
@@ -339,7 +345,10 @@ assert json.loads(ask("status"))["state"] == p.brain.state
 assert json.loads(ask("look"))["windows"][0]["id"] == "m2"
 assert ask("toss", "ball", 300, -200) is None and p.brain.ball
 assert ask("set_up").startswith("error") and ask("mess").startswith("error")
-assert mac.Bridge(p.world, p.brain).start() is False
+shown = []; p.bridge.panel = lambda: shown.append(1)
+assert mac.Bridge(p.world, p.brain).start() is False; run(2, until=lambda: shown); assert shown == [1]      # started again: the settings
+(again, _, *event), = finder; assert event == [0x61657674, 0x72617070]; again.again_reply_(None, None); assert shown == [1, 1]
+p.bridge.panel = p.open_panel
 # away and back, lock screen, autostart
 state["idle"] = 500; run(1.3); assert p.brain.idle
 state["idle"] = 0; run(1.3); assert not p.brain.idle

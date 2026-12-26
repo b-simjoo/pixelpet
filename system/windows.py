@@ -155,7 +155,12 @@ class Bridge(QObject, Controls):
     def start(self):
         if not win32.only_one(NAME):             # started again, e.g. from the menu: show the settings
             win32.let_others_in_front()
-            _ask(["settings"])
+            for _ in range(3):                   # on a real Windows 10 it once went unheard
+                try:
+                    _ask(["settings"])
+                    break
+                except ConnectionError as e:
+                    print(e, file=sys.stderr)
             return False
         QLocalServer.removeServer(DOOR)
         if not self.server.listen(DOOR):
@@ -204,26 +209,31 @@ DOOR = place("pixelpet-control")
 
 
 def _ask(words):
-    """Sends one command to the pet that runs; its answer, or None if there is no pet."""
+    """Sends one command to the pet that runs and gives its answer, or raises a ConnectionError."""
     link = QLocalSocket()
     link.connectToServer(DOOR)
     if not link.waitForConnected(3000):
-        return None
+        raise ConnectionError("PixelPet is not running.")
     link.write((json.dumps(words) + "\n").encode())
     link.flush()
-    end = time.monotonic() + 5
-    while not link.canReadLine() and time.monotonic() < end and link.waitForReadyRead(1000):
+    end = time.monotonic() + 3
+    while link.bytesToWrite() and time.monotonic() < end and link.waitForBytesWritten(500):
         pass
-    return json.loads(bytes(link.readLine())) if link.canReadLine() else "no answer"
+    while not link.canReadLine() and time.monotonic() < end and link.state() == link.LocalSocketState.ConnectedState:
+        if not link.waitForReadyRead(200):       # that can also come back at once
+            time.sleep(.01)
+    if not link.canReadLine():
+        raise ConnectionError("PixelPet does not answer.")
+    return json.loads(bytes(link.readLine()))
 
 
 def tell(words):
     """pet.py --tell status | look | portal | focus 1 | mess 12 | toss ball 700 -600"""
-    reply = _ask([int(w) if w.lstrip("-").isdigit() else w for w in words or ["status"]])
-    if reply is None:
-        print("PixelPet is not running.", file=sys.stderr)
+    try:
+        print(_ask([int(w) if w.lstrip("-").isdigit() else w for w in words or ["status"]]))
+    except ConnectionError as e:
+        print(e, file=sys.stderr)
         return 1
-    print(reply)
     return 0
 
 

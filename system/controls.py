@@ -32,7 +32,8 @@ class Controls:
         while self.server.hasPendingConnections():
             link = self.server.nextPendingConnection()
             link.readyRead.connect(lambda k=link: self.answer(k))
-            link.disconnected.connect(link.deleteLater)
+            link.disconnected.connect(lambda k=link: (self.answer(k), k.deleteLater()))
+            self.answer(link)               # it may have asked, or even gone, before we listened
 
     def answer(self, link):
         while link.canReadLine():
@@ -43,7 +44,8 @@ class Controls:
                 reply = getattr(self, "do_" + name)(*args)
             except (ValueError, TypeError) as e:
                 reply = f"error: {e}"
-            link.write((json.dumps(reply) + "\n").encode())
+            if link.state() == link.LocalSocketState.ConnectedState:
+                link.write((json.dumps(reply) + "\n").encode())
 
     def do_settings(self):
         """Open the settings."""

@@ -149,7 +149,8 @@ class Panel(QWidget):
         self.show_wish()
         QTimer(self, interval=1000, timeout=self.every_second).start()
         self.every_second()
-        self.resize(800, 700)
+        inside = self.pages.widget(self.names["looks"]).widget()      # the widest page; there is no scrolling sideways
+        self.resize(max(800, inside.minimumSizeHint().width() + 260), 700)
 
     # --- building blocks -----------------------------------------------------------
     def page(self, key, name, note, face):
