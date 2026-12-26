@@ -18,30 +18,36 @@ APP = HERE / "dist" / f"{NAME}.app"
 sys.path.insert(0, str(HERE))
 
 
-def icon(folder):
-    """The cat's face, on the usual rounded square."""
+def tiles(sizes):
+    """The cat's face on a rounded square: size -> image. build_windows.py uses it, too."""
     os.environ["QT_QPA_PLATFORM"] = "offscreen"
     from PyQt6.QtCore import QRectF, Qt
     from PyQt6.QtGui import QColor, QGuiApplication, QImage, QPainter
     qt = QGuiApplication([])  # noqa: F841
     import sprites
     face = sprites.face(36)
+    out = {}
+    for n in sizes:
+        img = out[n] = QImage(n, n, QImage.Format.Format_ARGB32_Premultiplied)
+        img.fill(Qt.GlobalColor.transparent)
+        p = QPainter(img)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(QColor("#cfe8f3"))
+        p.drawRoundedRect(QRectF(n * .1, n * .1, n * .8, n * .8), n * .18, n * .18)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing, False)
+        p.drawImage(QRectF(n * .2, n * .2, n * .6, n * .6), face)
+        p.end()
+    return out
+
+
+def icon(folder):
     images = Path(folder, "icon.iconset")
     images.mkdir()
+    drawn = tiles((16, 32, 64, 128, 256, 512, 1024))
     for size in (16, 32, 128, 256, 512):
         for scale in (1, 2):
-            n = size * scale
-            img = QImage(n, n, QImage.Format.Format_ARGB32_Premultiplied)
-            img.fill(Qt.GlobalColor.transparent)
-            p = QPainter(img)
-            p.setRenderHint(QPainter.RenderHint.Antialiasing)
-            p.setPen(Qt.PenStyle.NoPen)
-            p.setBrush(QColor("#cfe8f3"))
-            p.drawRoundedRect(QRectF(n * .1, n * .1, n * .8, n * .8), n * .18, n * .18)
-            p.setRenderHint(QPainter.RenderHint.Antialiasing, False)
-            p.drawImage(QRectF(n * .2, n * .2, n * .6, n * .6), face)
-            p.end()
-            img.save(str(images / f"icon_{size}x{size}{'@2x' if scale == 2 else ''}.png"))
+            drawn[size * scale].save(str(images / f"icon_{size}x{size}{'@2x' if scale == 2 else ''}.png"))
     out = Path(folder, "icon.icns")
     subprocess.run(["iconutil", "-c", "icns", "-o", out, images], check=True)
     return out
@@ -53,7 +59,7 @@ def main():
                         "--osx-bundle-identifier", IDENT, "--icon", icon(tmp), "--workpath", tmp, "--specpath", tmp,
                         "--distpath", HERE / "dist", "--paths", HERE, "--paths", HERE / "system",
                         "--hidden-import", "mac_hands", "--hidden-import", "pet",
-                        *(f"--exclude-module={m}" for m in ("system.linux", "gi", "PyQt6.QtDBus", "idle", "elements", "tkinter")),
+                        *(f"--exclude-module={m}" for m in ("system.linux", "system.windows", "system.win32", "system.windows_sound", "gi", "PyQt6.QtDBus", "idle", "elements", "tkinter")),
                         HERE / "mac_app" / "main.py"], check=True, env={k: v for k, v in os.environ.items() if k != "QT_QPA_PLATFORM"})
     info = APP / "Contents" / "Info.plist"
     data = plistlib.loads(info.read_bytes())

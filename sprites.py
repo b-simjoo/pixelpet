@@ -138,7 +138,7 @@ REAR = [                # seen from behind, standing
     ".KCCK...KCCK.",
     "..KK.....KK..",
 ]
-STAR = ["K.K", ".K.", "K.K"]      # the user asked for it
+STAR = ["K.K", ".K.", "K.K"]      # under the tail
 PAW = [".KK.", "KCCK", "KCCK", ".KK."]
 KEYS = [                # a keyboard, in fine pixels
     ".." + "K" * 40 + "..",

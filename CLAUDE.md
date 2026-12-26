@@ -3,12 +3,12 @@
 A small pixel-art cat that lives on the user's windows. Runs on KDE Plasma
 (Wayland), where it is complete; the macOS and Windows versions are being built in stages.
 
-## With the user
-- Answer in informal Persian. Everything in the repository is English, the UI too.
-- The dog, the mouse and dancing were removed on request (first commit has them). Nodding to music stays.
+## Rules
+- Everything in the repository is English, the UI too.
+- Only the cat: no other animals, no dancing. Nodding to music stays.
 - Keep the pet small and calm: new things should mostly answer something the user does.
-- Never test sound on music the user is playing: use `test-beat-126bpm.wav`.
-- Screenshots of the desktop show private things: crop close to the pet, delete them afterwards.
+- Never test sound on music that somebody is playing: use `test-beat-126bpm.wav`.
+- Screenshots of a desktop show private things: crop close to the pet, delete them afterwards.
 
 ## Map
 - No Qt, all behaviour: `brain.py` with the mixins `mischief.py`, `clutter.py`, `play.py`, `touch.py`, `habits.py` (what makes it a cat), `focus.py` (timer and what the cat does about it); `world.py`, `swing.py`.
@@ -18,7 +18,7 @@ A small pixel-art cat that lives on the user's windows. Runs on KDE Plasma
 - `beat.py` (tempo tracking is portable, its `Listener` uses parec), `elements.py`, `idle.py`, `xshape.py`, `bridge.js`, `ripple/` serve Linux.
 - `firefox/`: extension, `host.py` (started by Firefox, joins it to the pet) and `install.py`; `web.py` is the pet's end. Only shapes and
   "a video plays" leave the page: never addresses, titles or text.
-  The user has a signed copy installed (same code): a change in `firefox/*.js` needs a new signature, so prefer to fix things in `web.py`.
+  A change in `firefox/*.js` needs a new signature from Mozilla, so prefer to fix things in `web.py`.
 - `vscode/`: the extension; it finds the pet at `$XDG_RUNTIME_DIR/pixelpet.sock` or `/tmp/pixelpet.sock`.
 
 ## Settings
@@ -30,7 +30,7 @@ read with `Brain.much`. Code asks `Pet.wants(key)`, never `settings[key]`: focus
   then (`clumsy`), and always when the window it aims at closes or moves meanwhile (`flop`): then it falls, whatever "roam" says.
 - Portals: the eyes glow, the portals open, then the cat walks through; `cut` and `twin` show each half where it is.
 - Hunting must keep working while it roams (`_prey_near` in `step`) and without being teased (`PROWL`): `tests/test_often.py`.
-- Washing (`wash` in `habits.py`, `_wash` in `sprites.py`): the user loves it. It goes over the whole body and turns meanwhile: front, side, back, lying (`BATH`), not always towards the user.
+- Washing (`wash` in `habits.py`, `_wash` in `sprites.py`). It goes over the whole body and turns meanwhile: front, side, back, lying (`BATH`), not always towards the user.
 - Petting a sleeping cat never wakes it; three quick clicks do.
 
 ## Falling
@@ -39,6 +39,8 @@ Only what the user does (dropping, throwing, a hunt or game that ends in the air
 
 ## Tests
 `python3 tests/run.py [name ...]` runs `tests/test_*.py`, each a plain script, several at a time. `test_mac.py` and `test_hands.py` use stand-ins for Apple's frameworks and prove nothing about macOS.
+
+`.github/workflows/build.yml` runs them on Linux, builds for macOS and Windows, starts what it built (`tests/smoke.py`), and makes a release from a tag `v*`.
 
 ## macOS
 Setup: `python3 -m venv .venv && .venv/bin/pip install -r requirements.txt`, then `.venv/bin/python pet.py`.
@@ -51,7 +53,7 @@ Talk to it: `.venv/bin/python pet.py --tell status` (or `look`, `portal`, `focus
 - [x] `--tell look`: windows bottom to top, right sizes, `active` right, ledges on their top edges; the Dock's ledge is at its top
 - [ ] the Dock is treated as as wide as the screen; its real width needs Accessibility. Dock at the side and hidden Dock
 - [x] click, drag, scroll on the cat work; clicks right beside it reach the app below; a menu-given ball can be thrown
-- [ ] clicking the cat probably takes the focus from typing; the user does not mind
+- [ ] clicking the cat probably takes the focus from typing (accepted)
 - [ ] all Spaces, Mission Control, a fullscreen app hides it (see `fills()`, also with a notch), second screen
 - [ ] smooth after minutes in the background (App Nap); CPU at rest: listing the windows was 5-6% of a core at 20/s, now asked for 7/s while nothing moves: measure again
 - [ ] nobody there for two minutes, welcome, lock screen; autostart after login
@@ -59,8 +61,8 @@ Talk to it: `.venv/bin/python pet.py --tell status` (or `look`, `portal`, `focus
 - [x] Stage Manager: the cat may sit on the pictures in its strip, on purpose; each counts once (`STRIP` in `convert`)
 - [ ] `Strip` holds those pictures through a ~2 s swap that was seen only in a test script restarting Qt's event loop: do not tune it
   until the real pet shows one.
-- [x] a cat on a Stage Manager picture that is clicked rides the growing window (`Stage` in `system/mac.py`, `Brain.inherit`): the user tried it and is happy
-- [x] the open panel can be found again: Dock icon, Cmd-Tab, Mission Control (activation policy in `bring_up`): the user tried it and is happy
+- [x] a cat on a Stage Manager picture that is clicked rides the growing window (`Stage` in `system/mac.py`, `Brain.inherit`): tried by hand
+- [x] the open panel can be found again: Dock icon, Cmd-Tab, Mission Control (activation policy in `bring_up`): tried by hand
 ### Stage 2, written without a Mac: moving windows, controls, caret, eating words
 `system/mac_hands.py` is a process of its own that alone uses the Accessibility API; `Hands` in `system/mac.py` starts it only while a
 setting needs it. The permission is asked for only by the button in the panel, and only in
@@ -70,25 +72,25 @@ terminals, password managers or VS Code (which has its extension). Keep it that 
 - [x] PixelPet.app: starts, is the responsible process of itself and of its helper, also when launchd starts it; runs no script or PYTHON... it is given
 - [x] hardened runtime (`build_mac.py`) with one entitlement: DYLD_INSERT_LIBRARIES no longer gets into the pet or its helper
 - [ ] the real autostart switch and a login, with the app
-- [ ] ad-hoc signed, so every build probably needs the permission again; a signing identity of the user's own would avoid that
+- [ ] ad-hoc signed, so every build probably needs the permission again; a signing identity of one's own would avoid that
 - [ ] the panel's button, the switch in System Settings, and the row disappearing without a restart; taking the permission away again
 - [ ] tug, push, shrink on real windows; `--tell status` shows `hands`; windows are matched by pid and frame
 - [ ] caret in TextEdit, Notes, Safari, Firefox; nothing in password fields and terminals; CPU while typing
 - [ ] eating a word deletes exactly that word, also with Persian and emoji, and undo brings it back
 - [ ] controls: boxes sit on the real buttons
 ### Trackpad (`touch.py`): two fingers over the cat or the ball
-Never tried on Linux: the user's PC there has only a mouse. Qt's xcb gives wheels no phase, so scrolling pets the cat as before and does not
+Never tried on Linux: no trackpad there. Qt's xcb gives wheels no phase, so scrolling pets the cat as before and does not
 move the ball; pinch and turn may arrive as Qt gestures.
 `Figure.wheelEvent` and `Figure.feel` hand scrolls, pinches, turns and the double tap to the brain; `fingers()` in `ball.py` tells a trackpad from
-a wheel and drops the momentum. No permission needed. This Mac's trackpad has neither pressure nor haptics.
+a wheel and drops the momentum. No permission needed. The trackpad tried has neither pressure nor haptics.
 - [x] AppKit events handed to the pet's own view arrive through Qt with the right signs (macOS 27.2.1, PyQt6 6.10.2)
-- macOS 27.2.1 gives scrolls to the pet, but pinch, turn and double tap to nobody, not even to a global monitor (the user tried). So `Fingers` in
+- macOS 27.2.1 gives scrolls to the pet, but pinch, turn and double tap to nobody, not even to a global monitor (tried by hand). So `Fingers` in
   `system/mac.py` reads the finger positions from MultitouchSupport, a private framework, only while the pointer is over the cat, and
   `trackpad.py` finds the gestures. No permission needed. Two right clicks in a row count as a double tap, too.
-- [ ] the user's own pinch, turn and double tap; `--tell status`, `touch.heard` says which way each came: "fingers", "clicks", "qt"
+- [ ] pinch, turn and double tap; `--tell status`, `touch.heard` says which way each came: "fingers", "clicks", "qt"
 - [ ] `voice.py` makes every sound, `system/mixer.py` mixes them for Linux and Windows; `Brain.say` asks for one, `cry()` and `hum()` play it (NSSound; on Linux
-  `system/linux_sound.py`, one pacat stream that is open only while needed). The first purr was too loud and not cute (user): keep everything very soft, only in answer to the user, never while `busy()`
-- [ ] `CALM`, `RUSH`, `WRONG`, `TICKLE` are guesses: tune with the user, `--tell status` shows `touch` (speed, fur, flips, grip)
+  `system/linux_sound.py`, one pacat stream that is open only while needed). The first purr was too loud and not cute: keep everything very soft, only in answer to the user, never while `busy()`
+- [ ] `CALM`, `RUSH`, `WRONG`, `TICKLE` are guesses: tune by hand, `--tell status` shows `touch` (speed, fur, flips, grip)
 - Two fingers on the ball: it goes with them (`Ball.swept`) and flies the way they went in the last 0.1 s (`push_ball`, `let_ball`); also off the
   pointer. Qt reports the momentum after a lift as a second `ScrollBegin`: `fingers()` ignores those.
 - [ ] throws with real fingers: `THROW`, `FLICK` and the 1.2 in `_flick`
@@ -108,19 +110,23 @@ Setup and start: see `README.md`. Talk to it: `.venv\Scripts\python pet.py --tel
 `test_windows.py` replaces `win32.py` by a stand-in and proves nothing about Windows. Windows gives real pixels, the brain knows only Qt's: `smaller()`.
 Clicks: a layered window gets those on every pixel that is not wholly transparent; `_Grip` paints the margin with 1/255 black.
 ### Stage 1, written without a Windows: check every line on a real one
-Tried under Wine 10 (Python 3.13.1, PyQt6 6.10.2): it starts, lists windows, moves, tugs and shrinks those of another program, takes clicks without taking
-the focus, goes through portals; second start, `--tell`, autostart entry, purr, meow, 126.0 BPM from loopback. Wine says nothing about: clicks beside
-the cat (it ignores transparency there), see-through drawing, cloaked windows, scaling, the taskbar, the lock screen.
-- [ ] starts; not in the taskbar or Alt-Tab; never takes the focus; a second start opens the panel in front
+[x] was seen on Windows 10 (19045) in VirtualBox, one screen at 100 %, Python 3.13.1, PyQt6 6.10.2. Wine 10 agrees, but there clicks beside the cat do
+not pass, and it knows nothing about scaling, cloaked windows, the taskbar and the lock screen.
+- [x] starts, draws see-through, sits on the taskbar; moves, tugs and shrinks windows of another program and rides along; portals; autostart entry
+- [x] a click on the cat and a little around it is taken without taking the focus; right beside it, it reaches the window below; none in mid-air
+- [x] a sound goes out without an error; 126.0 BPM from loopback; 5-12 % of a core
+- [x] ten second starts in a row opened the panel. Before `_ask` waited for its words to leave, one of two did not; never seen again, the old way neither,
+  so the cause is a guess
+- [ ] not in the taskbar or Alt-Tab; never takes the focus; the panel of a second start is in front
 - [ ] `--tell look`: right windows and sizes, nothing invisible among them (overlays, sleeping Store apps), taskbar ledge at its top
 - [ ] scaling 125-200 %, two monitors with different scales, taskbar at the side or hidden, virtual desktops
-- [ ] clicks: the cat and a little around it; right beside it they reach the program below; none taken in mid-air; drag, wheel, ball
+- [ ] drag, wheel, ball
 - [ ] the cat's menu closes when the user clicks elsewhere
-- [ ] tug, push, shrink; programs run as administrator are left alone; nothing jumps while the user drags or snaps a window
+- [ ] push; programs run as administrator are left alone; nothing jumps while the user drags or snaps a window
 - [ ] fullscreen film or game hides it; away for two minutes, lock screen, autostart after login
-- [ ] purr and meow; nodding to `test-beat-126bpm.wav`; silence ends it; change of the default device; Bluetooth
+- [ ] purr and meow by ear; the nod on the beat; silence ends it; change of the default device; Bluetooth
 - [ ] CPU at rest; VS Code; Firefox (`python firefox\install.py`, `Pipe` in `host.py`)
 ### Later
 1. UI Automation for controls, caret and eating words, in a process of its own like `mac_hands.py`; then empty `MISSING`.
 2. The bent light: `Windows.Graphics.Capture` of the small area; portals work without it.
-3. An installer or a single program (PyInstaller), which must also serve Firefox as its host.
+3. `build_windows.py` makes `dist/PixelPet` (PyInstaller). It must still serve Firefox as its host; an installer.

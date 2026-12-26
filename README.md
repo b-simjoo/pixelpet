@@ -7,7 +7,7 @@ hunts the pointer, naps in its house, nods to your music, and leaves you in peac
 | --- | --- |
 | Linux, KDE Plasma 6 on Wayland | complete |
 | macOS | works, some parts still to be tried; see `CLAUDE.md` |
-| Windows 10 and 11 | first version, not yet tried on a real one; see `CLAUDE.md` |
+| Windows 10 and 11 | first version, tried on Windows 10; see `CLAUDE.md` |
 
 ## Run
 
@@ -30,6 +30,9 @@ py -m venv .venv
 `pythonw` instead of `python` starts it without a console window.
 
 Starting it a second time opens the settings. They are also in the menu: right-click the cat or its tray icon.
+
+Without Python: every run of the "Build" workflow on GitHub keeps `PixelPet.app` (Apple silicon) and a folder with `PixelPet.exe`
+under its artifacts. Neither is signed by a known publisher, so macOS and Windows ask before the first start.
 
 ## With the cat
 
@@ -62,3 +65,7 @@ default. Password fields and terminals are left out. Web pages tell where their 
 
 `pet.py` is the program, `brain.py` with its mixins the behaviour, `system/` everything that depends on the desktop. More in
 `CLAUDE.md`. Tests: `python3 tests/run.py`. Settings are kept in `~/.config/pixelpet.json`.
+
+## Licence
+
+MIT, see `LICENSE`. The built programs contain PyQt6, which is under the GPL v3, so as a whole they are, too.
