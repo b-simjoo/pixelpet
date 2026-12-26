@@ -137,6 +137,31 @@ class BeatTracker:
         self.anchor += turns * self.period + gain * error * self.period
 
 
+class Slower:
+    """To the rate the tracker works at, seamlessly from one piece to the next."""
+
+    def __init__(self, rate):
+        self.step = rate / RATE
+        self.blur = max(1, round(self.step))
+        self.rest, self.at = np.zeros(0), 0.0
+
+    def __call__(self, samples):
+        data = np.concatenate([self.rest, samples])
+        n = len(data) - self.blur + 1               # so many averages of `blur` neighbours
+        if n < 2:
+            self.rest = data
+            return np.zeros(0)
+        soft = np.convolve(data, np.ones(self.blur) / self.blur, "valid")
+        spots = np.arange(self.at, n - 1, self.step)
+        out = np.interp(spots, np.arange(n), soft)
+        self.at = (spots[-1] + self.step if len(spots) else self.at) - (n - 1)
+        skip = n - 1
+        if self.at < 0:
+            skip, self.at = skip + int(np.floor(self.at)), self.at - np.floor(self.at)
+        self.rest = data[skip:]
+        return out
+
+
 class Listener(threading.Thread):
     """Runs the tracker on the monitor of the default output."""
     deaf = False             # someone plays, but we get only silence
@@ -176,6 +201,12 @@ class Listener(threading.Thread):
                     return
                 time.sleep(0.1)
 
+    def _hear(self, data, now):
+        own = self.own()
+        if not (own and len(data) and np.sqrt((data ** 2).mean()) < 1.5 * own):      # else it is mostly the cat
+            with self.lock:
+                self.tracker.feed(data, now)
+
     def _capture(self, sink):
         self.delay = BLUETOOTH_DELAY if sink.startswith("bluez") else 0.0
         self.proc = subprocess.Popen(
@@ -195,10 +226,7 @@ class Listener(threading.Thread):
             chunk = rest + chunk
             cut = len(chunk) & ~1
             rest = chunk[cut:]
-            data, own = np.frombuffer(chunk[:cut], "<i2") / 32768, self.own()
-            if not (own and len(data) and np.sqrt((data ** 2).mean()) < 1.5 * own):      # else it is mostly the cat
-                with self.lock:
-                    self.tracker.feed(data, now)
+            self._hear(np.frombuffer(chunk[:cut], "<i2") / 32768, now)
             if now > check:
                 check = now + 5
                 if self._sink() not in ("", sink):  # output moved, e.g. to headphones

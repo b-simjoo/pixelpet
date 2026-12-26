@@ -5,7 +5,8 @@ const vscode = require("vscode");
 const net = require("net");
 const path = require("path");
 
-const SOCKET = path.join(process.env.XDG_RUNTIME_DIR || "/tmp", "pixelpet.sock");
+const SOCKET = process.platform === "win32" ? `\\\\.\\pipe\\pixelpet-${process.env.USERNAME || ""}`
+    : path.join(process.env.XDG_RUNTIME_DIR || "/tmp", "pixelpet.sock");
 const SECRET = /(^|[\\/])\.env|\.(pem|key|crt|p12|kdbx)$|secret|credential|password/i;
 const CAT = 52, GATE = 88;   // picture sizes in pixels, see EditorLink in pet.py
 

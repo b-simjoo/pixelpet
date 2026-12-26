@@ -7,6 +7,29 @@ import socket
 import struct
 import sys
 import threading
+import time
+
+
+class Pipe:
+    """The pet's named pipe on Windows. Two threads must not wait on it at the same time, so reading looks first."""
+
+    def __init__(self):
+        import ctypes
+        import msvcrt
+        self.file = open(rf"\\.\pipe\pixelpet-web-{os.environ.get('USERNAME', '')}", "r+b", buffering=0)
+        self.handle = ctypes.c_void_p(msvcrt.get_osfhandle(self.file.fileno()))
+        self.look, self.count = ctypes.WinDLL("kernel32").PeekNamedPipe, ctypes.c_ulong()
+        self.there = ctypes.byref(self.count)
+        self.sendall = self.file.write
+
+    def lines(self):
+        rest = b""
+        while self.look(self.handle, None, 0, None, self.there, None):       # fails when the pet is gone
+            if not self.count.value:
+                time.sleep(0.2)
+                continue
+            *whole, rest = (rest + self.file.read(self.count.value)).split(b"\n")
+            yield from whole
 
 
 def path():
@@ -21,16 +44,21 @@ def say(message):
 
 
 def from_pet(pet):
-    with pet.makefile() as lines:
-        for line in lines:
+    try:
+        for line in pet.lines() if sys.platform == "win32" else pet.makefile():
             say(json.loads(line))
+    except OSError:
+        pass
     os._exit(0)              # the pet is gone; the extension tries again later
 
 
 def main():
-    pet = socket.socket(socket.AF_UNIX)
     try:
-        pet.connect(path())
+        if sys.platform == "win32":
+            pet = Pipe()
+        else:
+            pet = socket.socket(socket.AF_UNIX)
+            pet.connect(path())
     except OSError:
         return 1
     say({"ready": True})

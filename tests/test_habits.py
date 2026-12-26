@@ -54,6 +54,33 @@ for home in (False, True):
     run(6); assert b.napping and not b.dozing and not b.humming and b.look()["pose"] in ("sleep", "ball")
     b.poke(); assert b.napping and b.dozing                     # a pat as well
     run(.2); b.poke(); run(.2); b.poke(); assert not b.napping  # but three clicks wake it
+# washing: all of the body from top to bottom, turning round meanwhile, with a look up now and then
+from habits import BATH, WASHED  # noqa: E402
+import sprites  # noqa: E402
+place_of = {v: p for p, views in BATH.items() for v in views}
+def bath(seed):
+    w, b, run, log = scene(seed); b.hunt = False; b.land(w.ledge("floor0", b.x)); b.wash(7); seen, ways, looked = [], set(), [0]
+    def lick(t):
+        if b.state != "groom": return
+        look = b.look(); looked[0] += look["pose"] == "sit"; ways.add(look["facing"])
+        if look["pose"] == "groom" and look["frame"] // 2 not in seen[-1:]: seen.append(look["frame"] // 2)
+    run(60, lick, until=lambda: b.state != "groom"); assert b.state == "sit"
+    return [WASHED[i] for i in seen], ways, looked[0]
+views, both, turned = set(), 0, []
+for seed in range(30):
+    seen, ways, looked = bath(seed); views |= set(seen); both += len(ways) == 2
+    order = [place_of[v] for v in seen]; assert list(dict.fromkeys(order)) == list(BATH) and order.count("leg") == 2, seen
+    turned.append(sum(" " in v for v in seen)); assert turned[-1] >= 2 and len({v for v in seen if place_of[v] == "leg"}) == 2, seen       # not always towards us
+assert views == set(WASHED) and both > 20 and sum(turned) / len(turned) > 4, (views, both, turned)
+assert len({sprites.cat("groom", f).constBits().asstring(52 * 52 * 4) for f in range(2 * len(WASHED))}) == 2 * len(WASHED)
+b_ = scene(3)[1]; b_.wash(only=("tail",)); assert b_.bath[0][0] == "tail"
+w, b, run, log = scene(3); b.hunt = False; b.land(w.ledge("floor0", b.x))
+b.enter("sit", .1); b.sticky = ("paw", "ear"); assert run(20, until=lambda: b.state == "groom") and len(b.bath) == 2 and not b.sticky
+# after rubbing against the pointer it sometimes turns round, tail up
+def rubbed(seed):
+    w, b, run, log = scene(seed); b.hunt = False; b.land(w.ledge("floor0", b.x)); b.enter("bunt", 1); poses = set()
+    run(6, lambda t: poses.add(b.look()["pose"]), until=lambda: b.state == "sit"); return "rear" in poses
+assert 2 < sum(rubbed(s) for s in range(12)) < 11
 # jumps: gets ready, stretches, flies; misses now and then, and always when the window moves away or closes meanwhile
 def leap(what, seed, clumsy=1, up=250):
     g = [500, 1080 - up, 500, up]

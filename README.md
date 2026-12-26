@@ -7,7 +7,7 @@ hunts the pointer, naps in its house, nods to your music, and leaves you in peac
 | --- | --- |
 | Linux, KDE Plasma 6 on Wayland | complete |
 | macOS | works, some parts still to be tried; see `CLAUDE.md` |
-| Windows | planned |
+| Windows 10 and 11 | first version, not yet tried on a real one; see `CLAUDE.md` |
 
 ## Run
 
@@ -18,6 +18,16 @@ python3 pet.py
 Linux needs PyQt6, numpy, and `parec`, `pacat` and `pactl` for sound; `python3-gi` with Atspi lets the cat see buttons and typing.
 On a Mac: `python3 -m venv .venv && .venv/bin/pip install -r requirements.txt && .venv/bin/python pet.py`, or build the app with
 `build_mac.py`.
+
+On Windows, with Python 3.13 or newer from python.org:
+
+```bat
+py -m venv .venv
+.venv\Scripts\pip install -r requirements.txt
+.venv\Scripts\python pet.py
+```
+
+`pythonw` instead of `python` starts it without a console window.
 
 Starting it a second time opens the settings. They are also in the menu: right-click the cat or its tray icon.
 

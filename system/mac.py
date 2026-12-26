@@ -25,7 +25,7 @@ from PyQt6.QtCore import QEvent, QObject, QProcess, Qt, QTimer
 from PyQt6.QtGui import QCursor, QGuiApplication
 from PyQt6.QtNetwork import QLocalServer
 
-from system.controls import COMMANDS, Controls
+from system.controls import Controls
 from system.mac_sound import Listener
 from trackpad import Trackpad
 from world import DOCK_GAP
@@ -98,6 +98,7 @@ def _dress(win):
         win.setCollectionBehavior_(BEHAVIOUR)
         win.setHasShadow_(False)
         win.setHidesOnDeactivate_(False)
+        win.setAnimationBehavior_(2)      # none: a window that goes would fade, and show the cat twice
         win.setStyleMask_(win.styleMask() | NONACTIVATING)
 
 
@@ -605,23 +606,6 @@ class Bridge(QObject, Controls):
         return json.dumps({**json.loads(super().do_status()), "hands": {
             "running": self.hands.proc is not None, "trusted": self.hands.trusted,
             "movable": able.count(True), "fixed": able.count(False), "unknown": able.count(None)}})
-
-    def accept(self):
-        while self.server.hasPendingConnections():
-            link = self.server.nextPendingConnection()
-            link.readyRead.connect(lambda k=link: self.answer(k))
-            link.disconnected.connect(link.deleteLater)
-
-    def answer(self, link):
-        while link.canReadLine():
-            try:
-                name, *args = json.loads(bytes(link.readLine()))
-                if name not in COMMANDS:
-                    raise ValueError("known: " + ", ".join(COMMANDS))
-                reply = getattr(self, "do_" + name)(*args)
-            except (ValueError, TypeError) as e:
-                reply = f"error: {e}"
-            link.write((json.dumps(reply) + "\n").encode())
 
 
 def control_path():

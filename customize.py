@@ -2,10 +2,11 @@
 import random
 
 from PyQt6.QtCore import QSize, Qt, QTimer
-from PyQt6.QtGui import QColor, QIcon, QImage, QPainter, QPixmap
+from PyQt6.QtGui import QColor, QIcon, QPainter, QPixmap
 from PyQt6.QtWidgets import (QCheckBox, QColorDialog, QGridLayout, QGroupBox, QHBoxLayout, QPushButton,
                              QToolButton, QVBoxLayout, QWidget)
 
+import fine
 import sprites
 
 PARTS = [("coat", "Coat"), ("stripes", "Stripes"), ("belly", "Belly and paws"), ("nose", "Nose and ears"),
@@ -43,7 +44,7 @@ def portrait(look, scale=2):
     """A cat with the given looks, leaving the current ones untouched."""
     current = sprites.current_look()
     sprites.set_look(look)
-    img = sprites.cat("sit").copy(3, 6, 20, 20).scaled(20 * scale, 20 * scale)
+    img = fine.plain(sprites.cat("sit")).copy(6, 12, 40, 40).scaled(20 * scale, 20 * scale)
     sprites.set_look(current)
     return QPixmap.fromImage(img)
 
@@ -68,7 +69,7 @@ class Preview(QWidget):
         self.update()
 
     def paintEvent(self, _):
-        img = QImage(104, 34, QImage.Format.Format_ARGB32_Premultiplied)
+        img = fine.blank(104, 34)
         img.fill(QColor("#8fa3b5"))
         p = QPainter(img)
         t = self.t
@@ -81,7 +82,7 @@ class Preview(QWidget):
         p.setClipping(False)
         p.drawImage(65, 1, sprites.house(True))
         p.end()
-        QPainter(self).drawImage(0, 0, img.scaled(self.size()))
+        QPainter(self).drawImage(0, 0, fine.plain(img).scaled(self.size()))
 
 
 class Customize(QWidget):

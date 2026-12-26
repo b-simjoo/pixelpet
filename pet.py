@@ -19,6 +19,7 @@ from PyQt6.QtGui import QIcon, QImage, QPainter, QPixmap  # noqa: E402
 from PyQt6.QtNetwork import QLocalServer  # noqa: E402
 from PyQt6.QtWidgets import QApplication, QMenu, QSystemTrayIcon, QWidget  # noqa: E402
 
+import fine
 import sprites  # noqa: E402
 from system import adopt, set_clickable  # noqa: E402
 from xshape import visible_rects  # noqa: E402
@@ -52,7 +53,7 @@ PAUSED = ("hunt", "push", "web", "music", *MISCHIEF, *GAMES, *HABITS)
 class EditorLink(QObject):
     """Local socket for the VS Code extension in vscode/."""
 
-    PATH = os.path.join(os.environ.get("XDG_RUNTIME_DIR", "/tmp"), "pixelpet.sock")
+    PATH = system.place("pixelpet")
 
     def __init__(self, brain, access):
         super().__init__()
@@ -125,7 +126,7 @@ class EditorLink(QObject):
             return "data:image/png;base64," + base64.b64encode(bytes(data)).decode()
 
         def cat(*args):
-            return uri(sprites.cat(*args).scaled(52, 52))
+            return uri(fine.plain(sprites.cat(*args)))
         gate = portal.SIZE // portal.CELL // 2 - 22
         return {
             "sit": [cat("sit", 0), cat("sit", 1), cat("sit", 0, "closed"), cat("sit", 1, "-1,0")],
@@ -193,10 +194,8 @@ class Figure(QWidget):
         if key == self.key:
             return
         self.key = key
-        fine = SCALE if size < 1 or spin else 1  # tumbling pixels need the full resolution
-        img = sprites._blank(W * fine, H * fine)
+        img = fine.blank(W, H)
         p = QPainter(img)
-        p.scale(fine, fine)
         if b.state in ("hang", "drag"):
             p.save()
             p.translate(W / 2, PIVOT)
@@ -222,11 +221,11 @@ class Figure(QWidget):
             p.drawImage(PAD_X, PAD_TOP, sprites.cat(**look))
         if b.carry:
             toy = picture(b.carry.kind, b.carry.tint)
-            p.drawImage(W // 2 + b.facing * 13 - toy.width() // 2, PAD_TOP + 16 - toy.height() // 3, toy)
+            p.drawImage(W // 2 + b.facing * 13 - toy.width() // 4, PAD_TOP + 16 - toy.height() // 6, toy)
         for name, dx, rise in bits:
             p.drawImage(PAD_X + 9 + dx, PAD_TOP - 2 - rise, sprites.icon(name))
         p.end()
-        self.frame = img.scaled(W * SCALE, H * SCALE)
+        self.frame = fine.plain(img)
         self.rest = None
         if cut:                 # one part on this side of the portal, the other looks out of the next one
             at = (W // 2 + cut[0]) * SCALE
@@ -435,8 +434,7 @@ class Pet(Figure):
         """Give the cat and its house these colours."""
         sprites.set_look(clean(look))
         self.key = self.house.key = None  # redraw
-        face = sprites.cat("sit").copy(6, 6, 16, 16)
-        icon = QIcon(QPixmap.fromImage(face.scaled(64, 64)))
+        icon = QIcon(QPixmap.fromImage(sprites.face(72)))
         self.tray.setIcon(icon)
         QApplication.setWindowIcon(icon)         # on a Mac also the Dock's, while the panel is open
 
@@ -786,7 +784,7 @@ class House(QWidget):
         if key == self.key:
             return
         self.key = key
-        img = sprites._blank(sprites.HOUSE_W, sprites.HOUSE_H + self.PAD)
+        img = fine.blank(sprites.HOUSE_W, sprites.HOUSE_H + self.PAD)
         p = QPainter(img)
         p.translate(0, self.PAD)
         p.drawImage(0, 0, sprites.house(False))
@@ -800,7 +798,7 @@ class House(QWidget):
         for name, dx, rise in bits:
             p.drawImage(16 + dx, 8 - rise * 2, sprites.icon(name))
         p.end()
-        self.frame = img.scaled(self.width(), self.height())
+        self.frame = fine.plain(img)
         set_clickable(self, visible_rects(self.frame))
         self.update()
 
@@ -869,8 +867,9 @@ def main():
     pet = Pet()
     if not pet.begin():
         return 1
-    for sig in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
-        signal.signal(sig, lambda *_: app.quit())
+    for name in ("SIGINT", "SIGTERM", "SIGHUP"):      # Windows has no SIGHUP
+        if hasattr(signal, name):
+            signal.signal(getattr(signal, name), lambda *_: app.quit())
     code = app.exec()
     pet.end()
     return code

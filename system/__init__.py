@@ -1,6 +1,7 @@
-"""Everything that differs between desktops. linux.py is KDE Plasma on Wayland, mac.py is macOS.
+"""Everything that differs between desktops. linux.py is KDE Plasma on Wayland, mac.py is macOS,
+windows.py is Windows.
 
-Both offer the same names; the rest of the pet only uses these:
+All offer the same names; the rest of the pet only uses these:
 
     prepare(), ready()          before and after QApplication is made
     Bridge(world, brain)        tells the world where windows, screens and the pointer are, and moves
@@ -27,8 +28,19 @@ Both offer the same names; the rest of the pet only uses these:
 import os
 import sys
 
-NAME = os.environ.get("PIXELPET_SYSTEM") or ("mac" if sys.platform == "darwin" else "linux")
+NAME = os.environ.get("PIXELPET_SYSTEM") or ({"darwin": "mac", "win32": "windows"}.get(sys.platform, "linux"))
+
+
+def place(name):
+    """Where programs of this user meet us: a socket, or on Windows a named pipe. vscode/ and firefox/host.py know it, too."""
+    if sys.platform == "win32":
+        return rf"\\.\pipe\{name}-{os.environ.get('USERNAME', '')}"
+    return os.path.join(os.environ.get("XDG_RUNTIME_DIR", "/tmp"), f"{name}.sock")
+
+
 if NAME == "mac":
     from system.mac import *  # noqa: F401,F403
+elif NAME == "windows":
+    from system.windows import *  # noqa: F401,F403
 else:
     from system.linux import *  # noqa: F401,F403

@@ -5,7 +5,7 @@ import time
 
 from play import FISH, YARN
 
-COMMANDS = ("status", "portal", "mess", "toss", "look", "focus")
+COMMANDS = ("status", "portal", "mess", "toss", "look", "focus", "settings")
 
 
 class Controls:
@@ -26,6 +26,28 @@ class Controls:
         reply = self.brain.take_command() or {}
         reply["tick"] = 16 if self.fast() or self.brain.state in ("stalk", "pounce", "hang", "tug", "push") else 50
         return reply
+
+    # where there is no D-Bus: self.server is a QLocalServer, one JSON list per line in, one answer per line out
+    def accept(self):
+        while self.server.hasPendingConnections():
+            link = self.server.nextPendingConnection()
+            link.readyRead.connect(lambda k=link: self.answer(k))
+            link.disconnected.connect(link.deleteLater)
+
+    def answer(self, link):
+        while link.canReadLine():
+            try:
+                name, *args = json.loads(bytes(link.readLine()))
+                if name not in COMMANDS:
+                    raise ValueError("known: " + ", ".join(COMMANDS))
+                reply = getattr(self, "do_" + name)(*args)
+            except (ValueError, TypeError) as e:
+                reply = f"error: {e}"
+            link.write((json.dumps(reply) + "\n").encode())
+
+    def do_settings(self):
+        """Open the settings."""
+        self.panel()
 
     def do_portal(self):
         """Open a portal now, as the menu does."""

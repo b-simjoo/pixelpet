@@ -2,12 +2,12 @@
 from functools import lru_cache
 
 from PyQt6.QtCore import QRect, Qt
-from PyQt6.QtGui import QColor, QImage, QPainter
+from PyQt6.QtGui import QImage, QPainter
 from PyQt6.QtWidgets import QWidget
 
+import fine
 from system import adopt, set_clickable
 
-SCALE = 2
 # a and b are the main colour and its shade, different from toy to toy
 TINTS = [("#e8505b", "#b23345"), ("#3aa6dd", "#2677a8"), ("#58b368", "#3b8449"), ("#b06ae0", "#7f45ab")]
 COLORS = {"K": "#33232c", "W": "#ffffff", "w": "#d9dbe3", "Y": "#ffd23f", "y": "#dd9f2b", "N": "#c08a55",
@@ -63,29 +63,23 @@ PICTURES = [
 
 @lru_cache(maxsize=None)
 def picture(kind, tint):
-    rows = PICTURES[kind]
-    img = QImage(max(map(len, rows)), len(rows), QImage.Format.Format_ARGB32_Premultiplied)
-    img.fill(Qt.GlobalColor.transparent)
     colors = {**COLORS, "k": "#6b3a44", **dict(zip("ab", TINTS[tint % len(TINTS)]))}
-    for y, row in enumerate(rows):
-        for x, ch in enumerate(row):
-            if ch != ".":
-                img.setPixelColor(x, y, QColor(colors[ch]))
-    return img
+    soft = "".join(set(colors) - {"K"})
+    drawn = fine.shade(fine.double(PICTURES[kind]), soft=soft, deep={c: c + "=" for c in soft})
+    return fine.paint(drawn, fine.tones(colors, soft, "#33232c"))
 
 
 @lru_cache(maxsize=1500)
 def lying(kind, tint, turn):
     """The toy at screen size, turned by turn * 15 degrees."""
-    img = picture(kind, tint)
-    n = int((img.width() ** 2 + img.height() ** 2) ** 0.5) * SCALE + 4
+    img = fine.plain(picture(kind, tint))
+    n = int((img.width() ** 2 + img.height() ** 2) ** 0.5) + 4
     out = QImage(n, n, QImage.Format.Format_ARGB32_Premultiplied)
     out.fill(Qt.GlobalColor.transparent)
     p = QPainter(out)
     p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform, turn % 6 != 0)
     p.translate(n / 2, n / 2)
     p.rotate(turn * 15)
-    p.scale(SCALE, SCALE)
     p.drawImage(-img.width() // 2, -img.height() // 2, img)
     p.end()
     return out

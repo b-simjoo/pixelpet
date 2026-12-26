@@ -7,3 +7,4 @@ __pycache__/
 /vscode/*.vsix
 *.log
 .claude/settings.local.json
+/firefox/windows/

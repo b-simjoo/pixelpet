@@ -14,7 +14,7 @@ from ctypes import POINTER, byref, c_double, c_float, c_int32, c_uint32, c_uint6
 import numpy as np
 import objc
 
-from beat import BLUETOOTH_DELAY, RATE, BeatTracker
+from beat import BLUETOOTH_DELAY, BeatTracker, Slower
 
 SYSTEM = 1                # kAudioObjectSystemObject
 LINGER = 3.0              # seconds without anyone playing until we let go
@@ -162,31 +162,6 @@ class Tap:
         if self.tap:
             lib.AudioHardwareDestroyProcessTap(self.tap)
         self.tap = self.device = 0
-
-
-class Slower:
-    """To the rate the tracker works at, seamlessly from one piece to the next."""
-
-    def __init__(self, rate):
-        self.step = rate / RATE
-        self.blur = max(1, round(self.step))
-        self.rest, self.at = np.zeros(0), 0.0
-
-    def __call__(self, samples):
-        data = np.concatenate([self.rest, samples])
-        n = len(data) - self.blur + 1               # so many averages of `blur` neighbours
-        if n < 2:
-            self.rest = data
-            return np.zeros(0)
-        soft = np.convolve(data, np.ones(self.blur) / self.blur, "valid")
-        spots = np.arange(self.at, n - 1, self.step)
-        out = np.interp(spots, np.arange(n), soft)
-        self.at = (spots[-1] + self.step if len(spots) else self.at) - (n - 1)
-        skip = n - 1
-        if self.at < 0:
-            skip, self.at = skip + int(np.floor(self.at)), self.at - np.floor(self.at)
-        self.rest = data[skip:]
-        return out
 
 
 class Listener(threading.Thread):

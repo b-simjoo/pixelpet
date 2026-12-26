@@ -25,7 +25,7 @@ def icon(folder):
     from PyQt6.QtGui import QColor, QGuiApplication, QImage, QPainter
     qt = QGuiApplication([])  # noqa: F841
     import sprites
-    face = sprites.cat("sit").copy(6, 6, 16, 16)
+    face = sprites.face(36)
     images = Path(folder, "icon.iconset")
     images.mkdir()
     for size in (16, 32, 128, 256, 512):

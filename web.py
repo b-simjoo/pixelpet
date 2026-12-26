@@ -4,14 +4,15 @@ A page only ever tells where its pictures, headings and controls are and whether
 address, no title, no text.
 """
 import json
-import os
 import re
 import sys
 
 from PyQt6.QtCore import QObject
 from PyQt6.QtNetwork import QLocalServer
 
-PATH = os.path.join(os.environ.get("XDG_RUNTIME_DIR", "/tmp"), "pixelpet-web.sock")
+from system import place
+
+PATH = place("pixelpet-web")
 BROWSERS = re.compile(r"firefox|librewolf|waterfox|floorp|zen\b", re.I)
 MOST = 80               # boxes
 

@@ -347,6 +347,7 @@ class Play:
             self.ball = None
             self._hearts(2)
             self.say("meow")
+            self.sticky = "paw", "ear", "chest"
             self.enter("happy", 2.5)
 
     def _bring(self, ball, dt):

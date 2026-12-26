@@ -4,6 +4,7 @@ from PyQt6.QtGui import QColor, QIcon, QPixmap
 from PyQt6.QtWidgets import (QCheckBox, QComboBox, QFrame, QGridLayout, QHBoxLayout, QLabel, QListWidget, QListWidgetItem,
                              QMessageBox, QPushButton, QScrollArea, QSlider, QSpinBox, QStackedWidget, QVBoxLayout, QWidget)
 
+import fine
 import sprites
 import system
 from brain import PROWL
@@ -20,7 +21,7 @@ DAILY = [
     ("roam", "Roam freely", "Walks anywhere on the screen, not only along the edges of windows.", ()),
     ("sleep", "Cat naps", "Dozes off now and then while you work. Without this it sleeps only when you are away.", ()),
     ("elements", "Climb on buttons", "Walks and sits on the buttons and fields of the window you use.", None),
-    ("groom", "Wash", "Licks a paw and washes behind its ears.", WASH),
+    ("groom", "Wash", "Licks its paws, chest, sides, belly and tail, and one leg high in the air.", WASH),
     ("knead", "Knead the bed", "Treads softly with its paws before it lies down.", ()),
     ("zoom", "Sudden dashes", "Races up and down for no reason, then acts as if nothing had happened.", ZOOM),
     ("bunt", "Rub against the pointer", "When it walks up to a pointer that rests.", None),
@@ -388,7 +389,7 @@ class Panel(QWidget):
 
     def show_faces(self):
         for item, args in self.faces:
-            face = QPixmap.fromImage(sprites.cat(*args).scaled(52, 52))
+            face = QPixmap.fromImage(fine.plain(sprites.cat(*args)))
             icon = QIcon(face)
             icon.addPixmap(face, QIcon.Mode.Selected)       # not tinted
             item.setIcon(icon)

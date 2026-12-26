@@ -4,7 +4,7 @@ import random
 
 from clutter import Clutter
 from focus import Attend
-from habits import OWN, ROLL, Habits
+from habits import OWN, ROLL, Habits, WASHED
 from mischief import GATE, MISSIONS, Mischief
 from play import GAME, Play
 from swing import Swing
@@ -96,6 +96,8 @@ class Brain(Mischief, Clutter, Play, Touch, Habits, Attend):
             self.say(SAYS[state])
         elif self.state == "petted" and self.purr > 2 and state in ("sit", "walk", "roam") and random.random() < 0.5:
             self.say("mew")                  # more, please
+        if self.state == "petted" != state and random.random() < 0.6:
+            self.sticky = random.choice((("flank",), ("chest", "flank"), ("belly",), ("flank", "tail")))
         self.state, self.left, self.age = state, secs, 0.0
         self.scale, self.cut, self.twin = 1.0, None, None
         if state not in ("sit", "happy", "petted"):
@@ -119,7 +121,10 @@ class Brain(Mischief, Clutter, Play, Touch, Habits, Attend):
         self.enter("sit", random.uniform(1, 3))
         if self.flop:                          # that was on purpose, of course
             self.flop, self.shaken = False, 0.9
-            self.enter("groom" if self.ways["groom"] and not self.calling else "look", 4)
+            if self.ways["groom"] and not self.calling:
+                self.wash(only=("chest",))
+            else:
+                self.enter("look", 4)
 
     def fall(self, vx=0.0, vy=0.0):
         self.vx, self.vy = vx, vy
@@ -957,5 +962,5 @@ class Brain(Mischief, Clutter, Play, Touch, Habits, Attend):
         elif self.beat and (self.grounded or s == "home") and pose in ("sit", "lounge", "walk") and not self.napping:
             phase = self.beat[1]                # nods along
             bob = 2 if phase < 0.22 or phase > 0.92 else 1 if phase < 0.42 or phase > 0.82 else 0
-        return dict(pose=pose, frame=frame % 12, eyes=eyes, bob=bob, phones=phones,
+        return dict(pose=pose, frame=frame % (2 * len(WASHED) if pose == "groom" else 12), eyes=eyes, bob=bob, phones=phones,
                     facing=facing, turn=turn)
