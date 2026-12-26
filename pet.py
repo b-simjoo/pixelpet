@@ -31,9 +31,9 @@ from customize import clean  # noqa: E402
 from world import World  # noqa: E402
 from toys import Mess, picture  # noqa: E402
 import portal  # noqa: E402
-from cloud import Cloud  # noqa: E402
 from voice import VARIANTS, sound  # noqa: E402
-from feud import Feud  # noqa: E402
+from focus import Focus, clean as clean_focus  # noqa: E402
+from habits import OPTIONS as HABITS  # noqa: E402
 from panel import Panel  # noqa: E402
 
 CONFIG = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config")) / "pixelpet.json"
@@ -42,10 +42,11 @@ PAD_X, PAD_TOP = 20, 40             # room around the cat for hearts, notes and 
 W, H = sprites.SIZE + 2 * PAD_X, sprites.SIZE + PAD_TOP
 TAPS = 350                          # milliseconds between two taps with two fingers
 PIVOT = H // 2                      # the cat can swing full circle around this point
-ANIMALS = ("cat", "dog", "mouse")
-DEFAULTS = {**dict.fromkeys(ANIMALS, True), "fight": True,
-            "music": True, "hunt": True, "magic": True, "push": False, **dict.fromkeys(MISCHIEF, False), **dict.fromkeys(GAMES, True), "web": True, "purr": True, "meow": True, "volume": 30,
-             "house": None, "look": {}, "levels": {}}
+DEFAULTS = {"music": True, "hunt": True, "magic": True, "push": False, "web": True, "cap": True,
+            **dict.fromkeys(MISCHIEF, False), "typist": True, **dict.fromkeys(GAMES, True), **dict.fromkeys(HABITS, True),
+            "purr": True, "meow": True, "volume": 30, "house": None, "look": {}, "levels": {}, "focus": {}}
+# what a spell of focus can switch off, see focus.py
+PAUSED = ("hunt", "push", "web", "music", *MISCHIEF, *GAMES, *HABITS)
 
 
 class EditorLink(QObject):
@@ -137,7 +138,7 @@ class EditorLink(QObject):
 
 
 class Figure(QWidget):
-    """The small window that shows one animal and lets the user touch it."""
+    """The small window that shows the cat and lets the user touch it."""
 
     def __init__(self, brain):
         super().__init__(None, Qt.WindowType.FramelessWindowHint | Qt.WindowType.X11BypassWindowManagerHint
@@ -152,15 +153,16 @@ class Figure(QWidget):
         self.menu = None
         self.key = None
         self.frame = QImage()
+        self.rest = None            # what is on the far side of a portal
         self.press = None
         self.asked = QPoint()       # where the menu is going to open
         self.wait = QTimer(self, singleShot=True, interval=TAPS, timeout=lambda: self.menu.popup(self.asked))
         self.raw = system.overhear(self, lambda kind, value: self.feel(kind, value, "fingers"))
 
-    def present(self, here=True):
+    def present(self):
         """Draw it where it is now, or hide it."""
         b = self.brain
-        if (not here or b.state in ("home", "away", "hidden") or b.scale < 0.06
+        if (b.state in ("home", "away") or b.scale < 0.06
                 or b.state != "drag" and b.w.fullscreen(b.x, b.y - 10)):
             self.hide()
             return
@@ -171,12 +173,7 @@ class Figure(QWidget):
 
     def place(self):
         b = self.brain
-        if b.state == "climb":
-            # feet touch the wall, body centred on y
-            half = W * SCALE // 2
-            x = b.x - b.wall.side * (sprites.SIZE * SCALE // 2) - half
-            y = b.y - H * SCALE
-        elif b.state in ("hang", "drag"):
+        if b.state in ("hang", "drag"):
             x, y = b.body.pivot[0] - W * SCALE / 2, b.body.pivot[1] - PIVOT * SCALE + 4  # paws on the pointer
         else:
             x, y = b.x - W * SCALE // 2, b.y - H * SCALE
@@ -192,7 +189,8 @@ class Figure(QWidget):
             curl = round(math.tan(max(-0.8, min(0.8, b.body.bend))) * 8) / 8
         size = round(b.scale * 16) / 16
         spin = round(b.lift[1] / 5) * 5
-        key = (tuple(look.values()), bits, lean, curl, size, spin, b.state == "pounce", id(b.carry))
+        cut = b.cut and (round(b.cut[0] / SCALE), b.cut[1])
+        key = (tuple(look.values()), bits, lean, curl, size, spin, b.state == "pounce", id(b.carry), cut)
         if key == self.key:
             return
         self.key = key
@@ -204,7 +202,7 @@ class Figure(QWidget):
             p.save()
             p.translate(W / 2, PIVOT)
             p.rotate(lean)
-            p.drawImage(-sprites.SIZE // 2 - 20, -1, sprites.bend(sprites.animal(b.kind, **look), curl))
+            p.drawImage(-sprites.SIZE // 2 - 20, -1, sprites.bend(sprites.cat(**look), curl))
             p.restore()
         elif size < 1:
             p.save()
@@ -212,17 +210,17 @@ class Figure(QWidget):
             p.translate(W / 2, PAD_TOP + sprites.SIZE / 2)
             p.scale(size, size)
             p.rotate((1 - size) * 270)
-            p.drawImage(-sprites.SIZE // 2, -sprites.SIZE // 2, sprites.animal(b.kind, **look))
+            p.drawImage(-sprites.SIZE // 2, -sprites.SIZE // 2, sprites.cat(**look))
             p.restore()
         elif spin:              # over the head in the air, on the feet when dizzy
-            low = {"flip": 0, "rolled": 6}.get(b.state, sprites.SIZE / 2)
+            low = {"flip": 0, "jump": 0, "pounce": 0, "rolled": 6}.get(b.state, sprites.SIZE / 2)
             p.save()
             p.translate(W / 2, PAD_TOP + sprites.SIZE / 2 + low)
             p.rotate(spin)
-            p.drawImage(-sprites.SIZE // 2, round(-sprites.SIZE / 2 - low), sprites.animal(b.kind, **look))
+            p.drawImage(-sprites.SIZE // 2, round(-sprites.SIZE / 2 - low), sprites.cat(**look))
             p.restore()
         else:
-            p.drawImage(PAD_X, PAD_TOP, sprites.animal(b.kind, **look))
+            p.drawImage(PAD_X, PAD_TOP, sprites.cat(**look))
         if b.carry:
             toy = picture(b.carry.kind, b.carry.tint)
             p.drawImage(W // 2 + b.facing * 13 - toy.width() // 2, PAD_TOP + 16 - toy.height() // 3, toy)
@@ -230,6 +228,12 @@ class Figure(QWidget):
             p.drawImage(PAD_X + 9 + dx, PAD_TOP - 2 - rise, sprites.icon(name))
         p.end()
         self.frame = img.scaled(W * SCALE, H * SCALE)
+        self.rest = None
+        if cut:                 # one part on this side of the portal, the other looks out of the next one
+            at = (W // 2 + cut[0]) * SCALE
+            left, right = (0, at), (at, W * SCALE)
+            self.rest = _without(self.frame, *(right if cut[1] > 0 else left))
+            self.frame = _without(self.frame, *(left if cut[1] > 0 else right))
         # clicks away from the cat go to whatever is below; a small margin makes it easy to catch
         area = visible_rects(self.frame, margin=8)
         if b.state == "hang":  # the pointer itself sits between the paws: catch its clicks
@@ -251,7 +255,7 @@ class Figure(QWidget):
             pass
         elif e.button() == Qt.MouseButton.RightButton:
             self.asked = e.globalPosition().toPoint()
-            if not system.TAPS_CLICK or self.brain.kind != "cat" or not self.brain.likes["tricks"]:
+            if not system.TAPS_CLICK or not self.brain.likes["tricks"]:
                 self.menu.popup(self.asked)
             elif self.wait.isActive():
                 self.feel("taps", 0, "clicks")
@@ -315,8 +319,46 @@ class Figure(QWidget):
             b.release()
 
 
+def _without(img, x0, x1):
+    """A copy with these columns empty."""
+    img = img.copy()
+    p = QPainter(img)
+    p.setCompositionMode(QPainter.CompositionMode.CompositionMode_Clear)
+    p.fillRect(x0, 0, x1 - x0, img.height(), Qt.GlobalColor.transparent)
+    p.end()
+    return img
+
+
+class Twin(QWidget):
+    """The part of the cat that has come out of the other portal already."""
+
+    def __init__(self, pet):
+        super().__init__(None, pet.windowFlags() | Qt.WindowType.WindowTransparentForInput)
+        self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
+        self.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating)
+        self.setWindowTitle("PixelPet")
+        adopt(self)
+        self.setFixedSize(pet.size())
+        self.pet = pet
+
+    def tick(self):
+        spot = self.pet.brain.twin
+        if not spot or not self.pet.isVisible() or not self.pet.rest:
+            return self.hide()
+        self.move(round(spot[0] - self.width() / 2), round(spot[1] - self.height()))
+        if not self.isVisible():
+            self.show()
+            self.raise_()
+        self.update()
+
+    def paintEvent(self, _):
+        p = QPainter(self)
+        p.setCompositionMode(QPainter.CompositionMode.CompositionMode_Source)
+        p.drawImage(0, 0, self.pet.rest or QImage())
+
+
 class Pet(Figure):
-    """The cat, and everything there is only one of: settings, menu, KWin, the other animals."""
+    """The cat with its settings, menu, house, toys and timer."""
 
     def __init__(self):
         world = World()
@@ -324,15 +366,21 @@ class Pet(Figure):
         self.world = world
         self.settings = dict(DEFAULTS)
         try:
-            self.settings.update(json.loads(CONFIG.read_text()))
-        except (OSError, ValueError):
+            saved = json.loads(CONFIG.read_text())
+            self.settings.update({k: v for k, v in saved.items() if k in DEFAULTS})
+        except (OSError, ValueError, AttributeError):
             pass
+        self.settings["focus"] = clean_focus(self.settings["focus"])
+        self.applied = {}
+        self.focus = Focus(self.new_phase)
+        self.focus.set = self.settings["focus"]
         self.bridge = system.Bridge(self.world, self.brain)
         self.access = system.Access(self.world, self.brain)
         self.editor_link = EditorLink(self.brain, self.access)
         self.web_link = WebLink(self.world, self.brain)
         self.listener = None
         self.checked_house = False
+        self.watching = (False, False)
         self.purrs = self.meows = False
         self.volume = 0.0           # of the purring just now
         self.last = time.monotonic()
@@ -342,46 +390,39 @@ class Pet(Figure):
         self.toys = Mess(self)
         self.ball = BallWindow(self)
         self.idle = system.Idle(self.brain.away_now)
+        self.twin = Twin(self)
         self.portals = [portal.Portal(self.windowFlags()) for _ in range(2)]
         self.knock = portal.Knock(self.windowFlags())
         self.bridge.fast = lambda: self.house.carrying or bool(self.brain.ball and self.brain.ball.held)
-        self.bridge.others = lambda: [a for a in self.here() if a is not self.brain]
-        self.bridge.feud = lambda: self.feud.phase
-        self.bridge.fight = lambda: self.fight()
+        self.bridge.focus = self.focus
         self.bridge.panel = self.open_panel
         self.bridge.music = lambda: self.listener and self.listener.report()
         self.brain.locked = system.screen_locked
-        self.others = [Figure(Brain(world, x, 200.0, kind)) for kind, x in (("dog", 900.0), ("mouse", 1400.0))]
-        for figure in self.others:
-            figure.brain.hunt = figure.brain.magic = False
-            figure.brain.level = self.brain.level        # shared
-        self.feud = Feud(world, lambda: self.brain.much("fight"))
-        self.cloud = Cloud(self, self.feud)
         self.build_menu()
-        for figure in self.others:
-            figure.menu = self.menu
 
     # --- settings ------------------------------------------------------------
     def build_menu(self):
         self.menu = QMenu()
-        self.menu.setLayoutDirection(Qt.LayoutDirection.RightToLeft)
         self.info = self.menu.addAction("")
         self.info.setEnabled(False)
         self.menu.addSeparator()
-        self.menu.addAction("تنظیمات…", self.open_panel)
+        self.begin_focus = self.menu.addAction("", self.focus.start)
+        self.begin_rest = self.menu.addAction("Take the break now", self.focus.noticed)
+        self.end_focus = self.menu.addAction("Stop focusing", self.focus.stop)
+        self.menu.addSeparator()
+        self.menu.addAction("Come here", self.call_pet)
+        self.menu.addAction("Play ball", lambda: self.brain.give(YARN))
+        self.menu.addAction("Give it a fish", lambda: self.brain.give(FISH))
+        self.spell = self.menu.addAction("Open a portal", lambda: self.brain.travel())
+        self.menu.addAction("Make a mess", lambda: self.bridge.do_mess(round(250 * self.brain.much("clutter"))))
+        self.sweep = self.menu.addAction("", self.brain.sweep)
         self.eaten = self.menu.addAction("", self.give_back)
         self.menu.addSeparator()
-        self.take = self.menu.addAction("خونه رو بده دستم", self.house.pick_up)
-        self.away = self.menu.addAction("جمع کردن خونه", self.house.put_away)
+        self.take = self.menu.addAction("", self.house.pick_up)
+        self.away = self.menu.addAction("Put the house away", self.house.put_away)
         self.menu.addSeparator()
-        self.menu.addAction("بیا پیش موس", self.call_pet)
-        self.ball_item = self.menu.addAction("توپ بازی!", lambda: self.brain.give(YARN))
-        self.fish_item = self.menu.addAction("یه ماهی بهش بده", lambda: self.brain.give(FISH))
-        self.spell = self.menu.addAction("یه پورتال باز کن", lambda: self.brain.travel())
-        self.brawl = self.menu.addAction("بندازشون به جون هم!", self.fight)
-        self.spill = self.menu.addAction("بریز و بپاش!", lambda: self.bridge.do_mess(round(250 * self.brain.much("clutter"))))
-        self.sweep = self.menu.addAction("", self.brain.sweep)
-        self.menu.addAction("خروج", QApplication.quit)
+        self.menu.addAction("Settings…", self.open_panel)
+        self.menu.addAction("Quit", QApplication.quit)
         self.menu.aboutToShow.connect(self.describe)
         self.panel = None
         self.tray = QSystemTrayIcon(self)
@@ -421,21 +462,27 @@ class Pet(Figure):
     def describe(self):
         word = self.access.eaten
         self.eaten.setVisible(word is not None)
-        self.eaten.setText(f"کلمه‌ای که خورد: «{word}» (کپی)")
+        self.eaten.setText(f"Copy the word it ate: “{word}”")
         beat = self.brain.beat
-        deaf = self.listener and self.listener.deaf
-        self.info.setText(f"♪ {beat[0]:.0f} BPM · {self.brain.mood_name}" if beat else "صدای آهنگ بهم نمی‌رسه؛ شاید اجازه‌ش داده نشده" if deaf else "آهنگی شنیده نمی‌شه")
+        self.info.setText(self.focus_text() or (f"♪ {beat[0]:.0f} BPM" if beat else "PixelPet"))
+        phase = self.focus.phase
+        self.begin_focus.setVisible(phase != "focus")
+        self.begin_focus.setText("Focus again" if phase else "Start focusing")
+        self.begin_rest.setVisible(phase == "call")
+        self.end_focus.setVisible(phase is not None)
         toys = len(self.brain.toys)
         self.sweep.setVisible(toys > 0)
-        self.sweep.setText(f"جمع کردن وسایل ({toys})")
-        cat = self.settings["cat"]
-        self.spell.setVisible(cat and self.settings["magic"])
-        self.ball_item.setVisible(cat)
-        self.fish_item.setVisible(cat)
-        self.spill.setVisible(cat)
-        self.take.setVisible(cat)
-        self.away.setVisible(cat and self.brain.house is not None)
-        self.brawl.setVisible(cat and len(self.here()) > 1)
+        self.sweep.setText(f"Tidy up ({toys})")
+        self.spell.setVisible(self.settings["magic"])
+        self.take.setText("Move the house" if self.brain.house else "Place a house")
+        self.away.setVisible(self.brain.house is not None)
+
+    def focus_text(self):
+        """The timer in words, or None."""
+        phase, left = self.focus.phase, self.focus.left
+        minutes = f"{math.ceil(left / 60)} min left" if left is not None else "no timer"
+        return {None: None, "focus": f"Focusing · {minutes}", "call": "Time for a break", "rest": f"Break · {minutes}",
+                "over": "Break is over"}[phase]
 
     def change(self, key, on):
         self.save(key, on)
@@ -446,16 +493,91 @@ class Pet(Figure):
         CONFIG.parent.mkdir(parents=True, exist_ok=True)
         CONFIG.write_text(json.dumps(self.settings, indent=2))
 
+    def wants(self, key):
+        """The setting as it counts now: some things stop while the user concentrates."""
+        on = self.settings[key]
+        if key in system.MISSING:
+            return False
+        if self.focus.phase == "focus":
+            if key in PAUSED and key not in self.focus.set["keep"]:
+                return False
+            if key in ("purr", "meow") and self.focus.set["quiet"]:
+                return False
+        return on
+
+    def reset(self):
+        """Everything as on the first day, except the looks and the house."""
+        for key, value in DEFAULTS.items():
+            if key not in ("look", "house"):
+                self.settings[key] = value
+        self.settings["focus"] = self.focus.set = clean_focus(None)
+        self.settings["levels"] = {}
+        self.save("volume", DEFAULTS["volume"])
+        self.apply_all()
+
+    def apply_all(self):
+        """Whatever counts differently than a moment ago."""
+        for key in DEFAULTS:
+            if key != "house" and (key not in self.applied or self.applied[key] != self.wants(key)):
+                self.apply(key)
+
+    # --- focus ---------------------------------------------------------------
+    def new_phase(self, old, new):
+        b, how = self.brain, self.focus.set
+        self.apply_all()
+        if (old is None) != (new is None):
+            self.use_idle()
+        b.calm = how["mood"] if new == "focus" and how["mood"] != "usual" else None
+        b.stay_home = how["home"]
+        b.calling = new == "call" and how["call"]
+        b.call_every = how["every"]
+        b.noticed = b.housed = False
+        if new == "focus":
+            b.home_rest = 0
+            if b.calm and b.state == "home":
+                b._home("lounge", 8)
+            elif b.calm and b.grounded and b.state not in ("petted", "happy"):
+                b.enter("sit", 1.5)
+        elif new:
+            b.home_rest = 1e9                    # stays out: going in means that the next round begins
+            if b.state == "home" and not b.calling:
+                b.left = min(b.left, 2)
+        else:
+            b.home_rest = 60
+        text = {"call": ("Time for a break", "Well done. Get up, stretch, look out of the window."),
+                "over": ("Break is over", "Put the cat into its house to start the next round." if b.house
+                         else "Start the next round from the cat's menu.")}.get(new)
+        if text and how["notify"]:
+            self.tray.showMessage(*text, self.tray.icon(), 8000)
+        if new == "over" and b.grounded and not self.world.busy():
+            b.say("trill")
+
+    def tick_focus(self, now):
+        b, f = self.brain, self.focus
+        if b.housed:
+            b.housed = b.noticed = False
+            if f.phase in ("call", "rest", "over") or f.phase is None and f.set["house_starts"]:
+                f.start()
+        if f.phase == "call" and (b.noticed or b.idle or not f.set["call"]):
+            f.noticed()
+        f.step(now)
+        tip = self.focus_text() or "PixelPet"
+        if tip != self.tray.toolTip():
+            self.tray.setToolTip(tip)
+
+    def set_focus(self, key, value):
+        self.focus.set[key] = value
+        self.save("focus", self.focus.set)
+        if self.focus.phase == "focus" and key in ("keep", "quiet"):
+            self.apply_all()
+
+
     def apply(self, key):
-        on = self.settings[key] if key not in system.MISSING else False
+        on = self.applied[key] = self.wants(key)
         if key == "levels":
             on = on if isinstance(on, dict) else {}
             self.brain.level.clear()
             self.brain.level.update({k: v for k, v in on.items() if isinstance(v, int) and 1 <= v <= 5})
-        elif key in ANIMALS:
-            self.set_animal(key, on)
-        elif key == "fight":
-            self.feud.on = on
         elif key == "house":
             if on:
                 self.brain.house = tuple(on)
@@ -467,14 +589,16 @@ class Pet(Figure):
             self.brain.likes[key] = on
             if key == "greet":
                 self.use_idle()
+        elif key in HABITS:
+            self.brain.ways[key] = on
         elif key in MISCHIEF:
             self.brain.may[key] = on
-            if key == "roam":
-                for f in self.others:
-                    f.brain.may[key] = on
-            if key in ("elements", "typing", "eat"):
+            if key in ("elements", "typing", "eat", "typist"):
                 may = self.brain.may
-                self.access.use(may["elements"], may["typing"] or may["eat"])
+                need = may["elements"], may["typing"] or may["eat"] or may["typist"]
+                if need != self.watching:
+                    self.watching = need
+                    self.access.use(*need)
             if key == "clutter":
                 self.use_idle()
             if key == "elements":
@@ -494,7 +618,7 @@ class Pet(Figure):
     def use_idle(self):
         """Both the mess and the welcome need to know when nobody is there."""
         self.idle.stop()
-        if self.settings["clutter"] or self.settings["greet"]:
+        if self.settings["clutter"] or self.settings["greet"] or self.focus.phase:
             self.idle.start()
 
     def use_ripple(self):
@@ -506,50 +630,17 @@ class Pet(Figure):
 
     def call_pet(self):
         x, y = self.world.cursor
-        for i, b in enumerate(self.here()):
-            b.x, b.y = x + (0, 60, -60)[i], max(y - 20, 40)
-            b.fall()
-
-    def here(self):
-        """The animals that live on this desktop now."""
-        return [f.brain for f in (self, *self.others) if self.settings[f.brain.kind]]
-
-    def set_animal(self, kind, on):
-        if kind == "cat" and not on:
-            b = self.brain
-            b.binge = 0
-            b.ball = None
-            b.portals = []
-            if b.state == "haul" and b.leg != "in":
-                b.carry = None
-            b.fall()                 # out of the house, the editor or a portal
-            b.scale = 1.0
-        if on:
-            f = next(f for f in (self, *self.others) if f.brain.kind == kind)
-            if not f.isVisible():
-                s = self.world.screen_at(f.brain.x, f.brain.y)
-                f.brain.x = max(s[0] + 30, min(s[0] + s[2] - 30, f.brain.x))
-                f.brain.y = s[1] + 60
-                f.brain.fall()
-
-    def fight(self):
-        """Start a quarrel now, or call the mouse back for one."""
-        if self.feud.start(self.here()):
-            return True
-        for b in self.here():
-            if b.state == "hidden" and not self.feud.phase:
-                b.left = 0
-                self.feud.rest = min(self.feud.rest, 6 * self.brain.much("fight"))
-        return False
+        b = self.brain
+        b.x, b.y = x, max(y - 20, 40)
+        b.fall()
 
     # --- life ----------------------------------------------------------------
     def begin(self):
         if not self.bridge.start():
             print("PixelPet is already running.", file=sys.stderr)
             return False
-        for key in self.settings:
-            if key in DEFAULTS:
-                self.apply(key)
+        self.apply("house")
+        self.apply_all()
         self.editor_link.start()
         self.web_link.start()
         self.timer.start()
@@ -598,22 +689,14 @@ class Pet(Figure):
                 x, y = self.brain.house
                 self.house.follow((x + self.house.width() / 2, y + sprites.HOUSE_H * SCALE / 2))
         b = self.brain
-        cat = self.settings["cat"]
-        b.night = not 6 <= time.localtime().tm_hour < 23
-        beat = self.listener.state() if self.listener else None
-        animals = self.here()
-        for a in animals:
-            a.beat = beat
-            a.step(dt)
-        if not cat:                    # its toys may still be flying off
-            b.clock += dt
-            b.beat = beat
-            b._roll_toys(dt)
-        self.feud.step(dt, animals)
-        hanging = b.state in ("pounce", "hang") or self.feud.phase or any(a.state in ("drag", "flee") for a in animals)
+        b.night = self.settings["cap"] and not 6 <= time.localtime().tm_hour < 23
+        b.beat = self.listener.state() if self.listener else None
+        self.tick_focus(now)
+        b.step(dt)
+        hanging = b.state in ("pounce", "hang", "drag")
         rolling = any(t.moving for t in b.toys)
-        self.timer.setInterval(16 if hanging or rolling or b.state == "drag" or self.house.carrying or b.portals
-                               or b.state in ("flip", "fetch", "bring", "rolled", "perch", "tickled") or b.ball and (b.ball.held or b.ball.moving) else 33)
+        self.timer.setInterval(16 if hanging or rolling or self.house.carrying or b.portals
+                               or b.state in ("flip", "fetch", "bring", "rolled", "perch", "tickled", "zoom", "jump", "fall", "cast") or b.ball and (b.ball.held or b.ball.moving) else 33)
         for slot, gate in enumerate(self.portals):
             mine = next((p[:3] for p in b.portals if p[3] == slot), None)
             gate.tick(mine, b.clock)
@@ -624,6 +707,8 @@ class Pet(Figure):
             for gate in self.portals:
                 gate.raise_()
             self.raise_()
+            if self.twin.isVisible():
+                self.twin.raise_()
         self.knock.tick(b.knock, b.clock)
         self.editor_link.flush()
         self.web_link.flush()
@@ -631,18 +716,15 @@ class Pet(Figure):
             b.want_bite = False
             self.access.send(bite=True)
         spot = b.house
-        self.house.tick(not cat or bool(spot) and not self.house.carrying and self.world.fullscreen(spot[0] + 36, spot[1] + 30))
-        self.present(cat)
-        self.purr(dt, b.humming if cat and self.purrs else 0.0)
+        self.house.tick(bool(spot) and not self.house.carrying and self.world.fullscreen(spot[0] + 36, spot[1] + 30))
+        self.present()
+        self.twin.tick()
+        self.purr(dt, b.humming if self.purrs else 0.0)
         if b.cry:
-            if cat and self.meows:
+            if self.meows:
                 self.cry(b.cry)
             b.cry = None
         self.ball.tick()
-        for f in self.others:
-            f.present(self.settings[f.brain.kind])
-        self.cloud.tick()
-
 
 
 class House(QWidget):

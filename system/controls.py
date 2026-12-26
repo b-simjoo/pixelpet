@@ -5,7 +5,7 @@ import time
 
 from play import FISH, YARN
 
-COMMANDS = ("status", "portal", "mess", "quarrel", "toss", "look")
+COMMANDS = ("status", "portal", "mess", "toss", "look", "focus")
 
 
 class Controls:
@@ -13,9 +13,7 @@ class Controls:
         self.world, self.brain = world, brain
         self.seen = time.monotonic()    # when the system last told us about its windows
         self.pid = os.getpid()
-        self.others = lambda: []
-        self.feud = lambda: None
-        self.fight = lambda: False
+        self.focus = None               # the timer, see focus.py
         self.panel = lambda: None       # opens the settings
         self.music = lambda: None
         self.fast = lambda: False       # someone else needs the pointer to be smooth
@@ -40,9 +38,9 @@ class Controls:
         else:
             self.brain.sweep()
 
-    def do_quarrel(self):
-        """Make the animals fight now."""
-        return self.fight()
+    def do_focus(self, on):
+        """Start a round of focus now, or stop; the menu does the same."""
+        self.focus.start() if on else self.focus.stop()
 
     def do_toss(self, what, vx, vy):
         """Throw a "ball" or a "fish" from the pointer."""
@@ -60,10 +58,10 @@ class Controls:
         return json.dumps({"state": b.state, "x": round(b.x), "y": round(b.y), "ledge": b.ledge,
                            "ledges": len(self.world.ledges), "elements": len(self.world.elements),
                            "portals": [[round(p[0]), round(p[1]), round(b.clock - p[2], 2)] for p in b.portals],
-                           "others": {a.kind: [a.state, round(a.x), round(a.y)] for a in self.others()},
-                           "feud": self.feud(), "idle": b.idle, "toys": len(b.toys),
+                           "focus": self.focus and self.focus.phase and [self.focus.phase, self.focus.left and round(self.focus.left)],
+                           "idle": b.idle, "toys": len(b.toys),
                            "web": self.world.web and {"boxes": len(self.world.web["boxes"]), "video": bool(self.world.web["video"])},
                            "touch": {"speed": round(b.speed), "fur": round(b.fur), "flips": len(b.flips), "grip": b.grip, "heard": dict(b.heard)},
                            "ball": b.ball and [round(b.ball.x), round(b.ball.y),
                                                "held" if b.ball.held else "mouth" if b.ball.mouth else "free"],
-                           "bpm": b.beat and round(b.beat[0], 1), "beats": b.beats, "move": b.move, "mood": b.beat and b.beat[3] and [round(v, 2) for v in b.beat[3]], "music": self.music()})
+                           "bpm": b.beat and round(b.beat[0], 1), "beats": b.beats, "music": self.music()})

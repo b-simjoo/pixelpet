@@ -1,4 +1,4 @@
-"""Compare the swing with textbook pendulum results. Run: python3 test_swing.py"""
+"""Compare the swing with textbook pendulum results. Run: python3 tests/run.py swing"""
 import math
 import random
 

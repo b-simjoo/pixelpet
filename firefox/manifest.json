@@ -1,8 +1,8 @@
 {
   "manifest_version": 2,
   "name": "PixelPet",
-  "version": "0.1.0",
-  "description": "گربه‌ی پیکسلی روی صفحه‌های وب راه می‌ره. فقط جای کادرها رو به گربه‌ی روی همین کامپیوتر می‌گه.",
+  "version": "0.1.1",
+  "description": "The pixel cat walks on web pages. Tells only the cat on this computer, and only where boxes are.",
   "browser_specific_settings": {
     "gecko": {
       "id": "pixelpet@pixelpet.local",

@@ -58,7 +58,7 @@ def main():
     info = APP / "Contents" / "Info.plist"
     data = plistlib.loads(info.read_bytes())
     data.update(LSUIElement=True, CFBundleDisplayName=NAME, CFBundleShortVersionString=VERSION, CFBundleVersion=VERSION,
-                NSAudioCaptureUsageDescription="گربه با ضرب آهنگی که پخش می‌شه سر تکون می‌ده. فقط صدای خروجی مک رو می‌شنوه، نه میکروفون، و چیزی ذخیره نمی‌شه.")
+                NSAudioCaptureUsageDescription="The cat nods along to the music you play. It hears only what the Mac plays, never the microphone, and nothing is stored.")
     info.write_bytes(plistlib.dumps(data))
     # The hardened runtime makes macOS ignore DYLD_... variables, so nobody can slip code into an app that holds the
     # permission. Ad hoc there is no team that could vouch for the libraries inside, hence the exception.

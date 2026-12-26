@@ -50,7 +50,7 @@ BEHAVIOUR = 1 << 0 | 1 << 4 | 1 << 6 | 1 << 8
 NONACTIVATING = 1 << 7    # NSWindowStyleMaskNonactivatingPanel
 
 MISSING = frozenset()
-NOTES = {"music": "بار اول مک اجازه‌ی شنیدن صدای خروجی رو می‌پرسه" if CAN_ASK else "فقط توی PixelPet.app کار می‌کنه"}
+NOTES = {"music": "macOS asks once whether PixelPet may hear what the Mac plays" if CAN_ASK else "Works only in PixelPet.app"}
 TRAY_OPENS_PANEL = False  # a click there opens the menu
 TAPS_CLICK = True
 _awake = None
@@ -498,8 +498,8 @@ def hands():
 
 def permission():
     if hands().trusted is False:
-        return ("پنجره‌ها، دکمه‌ها و تایپ، اجازه‌ی Accessibility می‌خوان" if CAN_ASK
-                else "پنجره‌ها، دکمه‌ها و تایپ فقط توی PixelPet.app کار می‌کنن")
+        return ("Windows, buttons and typing need the Accessibility permission" if CAN_ASK
+                else "Windows, buttons and typing work only in PixelPet.app")
 
 
 def ask_permission():
@@ -644,7 +644,7 @@ def _connect(path):
 
 
 def tell(words):
-    """pet.py --tell status | look | portal | quarrel | mess 12 | toss ball 700 -600"""
+    """pet.py --tell status | look | portal | focus 1 | mess 12 | toss ball 700 -600"""
     link = _connect(control_path())
     if not link:
         print("PixelPet is not running.", file=sys.stderr)

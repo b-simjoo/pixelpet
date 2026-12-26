@@ -10,7 +10,7 @@ from dataclasses import dataclass
 OPTIONS = ("tricks", "greet", "invite")
 INVITE = (1200, 2700)    # seconds between two invitations at the normal level
 GAME = ("watch", "fetch", "bat", "bring", "offer", "munch")
-BUSY = ("petted", "happy", "flip", "dizzy", "tickled", "ruffled", "rolled", "curled")
+BUSY = ("petted", "happy", "flip", "dizzy", "tickled", "ruffled", "rolled", "curled", "call", "tohome")
 YARN, FISH = 1, 2        # pictures in toys.py
 RADIUS = 11
 PULL = 1500.0
@@ -79,10 +79,16 @@ class Play:
         b.vx, b.vy = max(-1500, min(1500, vx)), max(-1300, min(1300, vy))
         self.leave_alone(60)
 
+    def clicks_of_late(self):
+        """Clicks in quick succession before this one: somebody wants it awake."""
+        self.clicks = [t for t in self.clicks if self.clock - t < 1.2]
+        self.clicks.append(self.clock)
+        return len(self.clicks) > 2
+
     def clicked(self):
         """One more click on the cat: True if it answered with more than a heart."""
         self.clicks = [t for t in self.clicks if self.clock - t < 2.5] + [self.clock]
-        if self.kind != "cat" or not self.likes["tricks"] or not self.grounded or self.state in GAME:
+        if not self.likes["tricks"] or not self.grounded or self.state in GAME:
             return False
         if len(self.clicks) >= 6:          # enough is enough
             self.clicks = []
@@ -232,8 +238,6 @@ class Play:
 
     def _play(self, dt):
         """True while the cat is busy with the user."""
-        if self.kind != "cat":
-            return False
         ball = self.ball
         if self.state == "flip":
             if self.left <= 0:
@@ -374,12 +378,18 @@ class Play:
         if self.state == "flip":
             u = max(0.0, min(1.0, self.age / FLIP))
             return 74 * math.sin(math.pi * u), -360 * self.facing * u
+        if self.state == "ready":              # rears up towards the goal
+            ledge, x = self.leap
+            steep = math.atan2(self.y - ledge.y, abs(x - self.x) + 60)
+            return 0.0, -self.facing * max(-20, min(38, math.degrees(steep))) * max(0.0, 1 - max(0.0, self.left) / 0.35)
+        if self.state in ("jump", "pounce"):   # along the way it flies
+            if self.flop:
+                return 0.0, 22 * math.sin(self.age * 15)
+            return 0.0, self.facing * max(-40, min(45, math.degrees(math.atan2(self.vy, abs(self.vx) + 250))))
         if self.state == "dizzy":
             return 0.0, 11 * math.sin(self.age * 6) * min(1, self.left)
         if self.state in ("rolled", "perch", "tickled"):
             return self._touch_lift()
-        if self.state == "dance":
-            return self._dance_lift()
         return 0.0, 0.0
 
     def _play_look(self):

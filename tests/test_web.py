@@ -1,4 +1,4 @@
-"""The pet's end of the Firefox extension. Run: python3 test_web.py (needs no Firefox and no desktop)"""
+"""The pet's end of the Firefox extension. Run: python3 tests/run.py web (needs no Firefox and no desktop)"""
 import json
 import os
 import random

@@ -1,4 +1,4 @@
-"""Offline check of the beat tracker on synthetic music. Run: python3 test_beat.py"""
+"""Offline check of the beat tracker on synthetic music. Run: python3 tests/run.py beat"""
 import numpy as np
 
 from beat import RATE, BeatTracker
@@ -95,7 +95,7 @@ for bpm in (75, 92, 105, 118, 128, 145):
         print(f"busy {bpm:4} -> {t.bpm and round(t.bpm, 1)} conf={t.confidence:.2f} {'ok' if hit else 'miss'}")
 print(f"busy mixes: {good}/{total}")
 bad += good < total * .8
-# things that must not make the cat dance
+# things that must not make the cat nod
 n = 20 * RATE
 t = run(np.zeros(n)); print("silence locked:", t.locked); bad += t.locked
 t = run(rng.normal(0, .1, n)); print("noise locked:", t.locked, round(t.confidence, 2)); bad += t.locked
@@ -118,9 +118,5 @@ for seed in range(12):
     wrong.append((bool(t.locked), round(t.confidence, 2)))
 print("speech variants:", wrong)
 bad += sum(w[0] for w in wrong) > 1
-# slow with quiet stretches feels calmer than fast and full
-soft, hard = song(72), song(150) + .15 * np.sin(2 * np.pi * 55 * np.arange(20 * RATE) / RATE)
-soft, hard = run(soft).feel, run(hard).feel
-print("mood: slow", soft, "fast", hard); bad += not (soft and hard and soft[0] < .4 < .6 < hard[0])
 print("FAILED" if bad else "all good", bad)
 raise SystemExit(bool(bad))

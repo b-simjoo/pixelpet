@@ -1,4 +1,4 @@
-"""A cat that may walk anywhere does not drop out of the air. Run: python3 test_roam.py"""
+"""A cat that may walk anywhere does not drop out of the air. Run: python3 tests/run.py roam"""
 import random
 
 from brain import Brain
@@ -12,7 +12,7 @@ def win(i, x, y, w, h):
 
 
 def open_one(wins, k):
-    y = random.randint(300, 900)                # down to the floor, so that the cat can climb it
+    y = random.randint(300, 900)                # down to the floor, so that the cat can push it
     wins[k] = [random.randint(0, 1200), y, random.randint(200, 700), 1080 - y]
 
 
@@ -29,12 +29,14 @@ def drops(roam, seed, minutes=20):
             k = random.choice("abc")
             wins.pop(k, None) if random.random() < .5 else open_one(wins, k)
             tell()
+        flop = b.flop                           # a jump that went wrong ends with a fall
         b.step(1 / 30); b.look(); w.cursor = (5 + i // 300 % 2 * 9, 5)
         assert 0 <= b.x <= 1920 and 0 < b.y <= 1080, (b.state, b.x, b.y)
-        if b.state == "fall":
+        if b.state in ("fall", "jump") and flop: top = None
+        elif b.state == "fall":
             top = b.y if top is None else min(top, b.y)
         elif top is not None:
-            if b.y - top > 60 and i > 90: count += 1; story.append(i)
+            if b.y - top > 60 and i > 90 and not flop: count += 1; story.append(i)
             top = None
         seated += bool(b.may["roam"] and b.ledge and b.w.ledge(b.ledge, b.x) and b.w.ledge(b.ledge, b.x).kind == "win")
     return count, seated

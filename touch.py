@@ -39,12 +39,12 @@ class Touch:
         self.yawned = -9.0
         self.start, self.lean = (0.0, 0.0), 0.0
         self.pushes, self.lowest = [], math.inf    # (time, dx, dy) of the fingers on the ball
-        self.cry, self.said_at = None, -9.0      # a sound for pet.py to play
+        self.cry, self.said, self.said_at = None, None, -9.0      # a sound for pet.py to play
         self.heard = Counter()     # gestures by the way they came, for --tell status
 
     def _at_hand(self):
-        return (self.kind == "cat" and self.likes["tricks"] and self.grounded and not self.portals
-                and self.state not in GAME + ("feud", "flee", "return", "ruffled", "flip"))
+        return (self.likes["tricks"] and self.grounded and not self.portals
+                and self.state not in GAME + ("ruffled", "flip", "call", "tohome"))
 
     def _drop_plans(self):
         self.leave_alone()
@@ -55,7 +55,7 @@ class Touch:
         """Two fingers went over the cat."""
         if not (dx or dy) or self.state in ("ruffled", "rolled"):
             return
-        if not self._at_hand():
+        if self.napping or not self._at_hand():
             return self.stroke()
         gap = t - self.felt_at
         self.felt_at = t
@@ -101,13 +101,13 @@ class Touch:
 
     def say(self, what):
         """A sound, unless there was one just now or something fills the screen."""
-        if self.kind == "cat" and self.clock - self.said_at > QUIET and not self.w.busy():
-            self.cry, self.said_at = what, self.clock
+        if self.clock - self.said_at > QUIET and not self.w.busy():
+            self.cry, self.said, self.said_at = what, what, self.clock
 
     @property
     def humming(self):
         """How loud the purring is, 0..1."""
-        if self.clock - self.last_stroke > 0.9 or not (self.petted or self.state == "curled"):
+        if self.clock - self.last_stroke > 0.9 or not (self.petted or self.dozing or self.state == "curled"):
             return 0.0
         return min(1.0, 0.45 + self.purr / 6)
 

@@ -3,28 +3,32 @@ import math
 import random
 
 from clutter import Clutter
-from dance import LIVELY, Dance
-from mischief import MISSIONS, Mischief
+from focus import Attend
+from habits import OWN, ROLL, Habits
+from mischief import GATE, MISSIONS, Mischief
 from play import GAME, Play
 from swing import Swing
 from touch import SAYS, TOUCHED, Touch
 from world import Ledge
 
 GRAVITY = 1500.0
-WALK, RUN, CLIMB = 45.0, 120.0, 55.0
-SIGHT = 170        # a moving pointer this close wakes the hunter
+WALK, RUN = 45.0, 120.0
+SIGHT = 210        # a moving pointer this close wakes the hunter
+PROWL = (400, 900)  # seconds between two hunts of its own accord at the normal level
+TIRED = (40, 100)  # seconds without hunting after it had the pointer
 PORTAL_LIFE = 1.7  # seconds; must match portal.py
-ROLL = 4.5         # seconds of petting before the cat shows its belly
+CHANT, WAIT = 0.5, 0.85    # seconds: the eyes glow, then the portal opens, then the cat goes
+THROUGH = 130.0    # pixels per second through a portal
+HALF = 30          # half a cat
+READY = 1.0        # seconds of getting ready to jump, the last REACH_UP of them stretched towards the goal
+REACH_UP = 0.35
 HOUSE = (72, 60)   # size on screen
 REACH = 48         # from the paws down to the feet when hanging
 
 
-class Brain(Mischief, Clutter, Play, Touch, Dance):
-    def __init__(self, world, x=300.0, y=200.0, kind="cat"):
+class Brain(Mischief, Clutter, Play, Touch, Habits, Attend):
+    def __init__(self, world, x=300.0, y=200.0):
         self.w = world
-        self.kind = kind                   # cat | dog | mouse; only the cat has magic and does pranks
-        self.pace = {"mouse": 1.6, "dog": 1.2}.get(kind, 1.0)
-        self.act = "run"                   # in a quarrel: glare | idle | run
         self.x, self.y = x, y              # feet
         self.vx = self.vy = 0.0
         self.state = "fall"
@@ -36,7 +40,12 @@ class Brain(Mischief, Clutter, Play, Touch, Dance):
         self.goal = self.after = None
         self.wall = None
         self.jump_to = None
-        self.beat = None                   # (bpm, phase, period, mood); mood: see mood.py
+        self.leap = None                   # (ledge, x) while getting ready for a jump
+        self.leap_from = None              # where the window aimed at was
+        self.flop = False                  # this jump goes wrong
+        self.cut = None                    # (pixels from the cat's middle, side): only this side of a portal is seen here
+        self.twin = None                   # where the rest of the cat is seen meanwhile
+        self.beat = None                   # (bpm, phase, period)
         self.beats, self.last_phase = 0, 0.0
         self.particles = []                # (icon, birth, dx)
         self.clock = 0.0
@@ -57,9 +66,11 @@ class Brain(Mischief, Clutter, Play, Touch, Dance):
         self.init_clutter()
         self.init_play()
         self.init_touch()
-        self.init_dance()
+        self.init_habits()
+        self.init_attend()
         self.hunt = True                   # user allowed chasing the pointer
-        self.rest = 60.0                   # seconds before the next hunt
+        self.rest = 20.0                   # seconds before the next hunt
+        self.prowl_rest = random.uniform(60, 240)   # before it goes after the pointer unasked
         self.tease = 0.0                   # how long the pointer has been playing nearby
         self.held = (0, 0)
         self.last_heart = 0.0
@@ -86,10 +97,10 @@ class Brain(Mischief, Clutter, Play, Touch, Dance):
         elif self.state == "petted" and self.purr > 2 and state in ("sit", "walk", "roam") and random.random() < 0.5:
             self.say("mew")                  # more, please
         self.state, self.left, self.age = state, secs, 0.0
-        self.scale = 1.0
+        self.scale, self.cut, self.twin = 1.0, None, None
         if state not in ("sit", "happy", "petted"):
             self.surf = None
-        if not self.grounded or state == "climb":
+        if not self.grounded:
             self.free = False
 
     def emit(self, icon):
@@ -97,8 +108,8 @@ class Brain(Mischief, Clutter, Play, Touch, Dance):
 
     @property
     def grounded(self):
-        return self.state not in ("fall", "jump", "drag", "climb", "pounce", "hang", "home",
-                              "cast", "emerge", "away", "hidden", "perch")
+        return self.state not in ("fall", "jump", "drag", "pounce", "hang", "home",
+                              "cast", "emerge", "away", "perch")
 
     def land(self, ledge):
         self.ledge, self.owner = ledge.id, ledge.owner
@@ -106,6 +117,9 @@ class Brain(Mischief, Clutter, Play, Touch, Dance):
         win = self.w.window(ledge.owner)
         self.anchor = win["g"][:2] if win else None
         self.enter("sit", random.uniform(1, 3))
+        if self.flop:                          # that was on purpose, of course
+            self.flop, self.shaken = False, 0.9
+            self.enter("groom" if self.ways["groom"] and not self.calling else "look", 4)
 
     def fall(self, vx=0.0, vy=0.0):
         self.vx, self.vy = vx, vy
@@ -118,24 +132,63 @@ class Brain(Mischief, Clutter, Play, Touch, Dance):
         self.enter("walk", 25)
 
     def jump(self, ledge, x):
+        """Get ready first: crouch, take aim, stretch."""
+        self.goal = self.after = None
+        self.leap = ledge, x
+        self.facing = 1 if x >= self.x else -1
+        self.enter("ready", READY)
+
+    def _ready(self):
+        ledge, x = self.leap
+        aim = ledge if ledge.id == "home" and self.house else self.w.ledge(ledge.id, x)
+        if not aim or abs(aim.y - ledge.y) > 60:          # gone, or somewhere else by now
+            return self.enter("look", 1.5)
+        self.facing = 1 if x >= self.x else -1
+        if self.left <= 0:
+            self._leap(aim, x)
+
+    def _leap(self, ledge, x):
         rise = max(self.y - ledge.y, 0) + 36
+        wrong = ledge.id != "home" and self.ways["clumsy"] and random.random() < min(0.6, 0.12 * self.much("clumsy"))
+        if wrong and ledge.y < self.y - 40:               # not high enough
+            rise = max(24, (self.y - ledge.y) * random.uniform(0.6, 0.9))
+        elif wrong:                                       # past the end of it, if that is near
+            ends = [e for e in (ledge.x0 - 34, ledge.x1 + 34) if abs(e - x) < 260]
+            x, wrong = (min(ends, key=lambda e: abs(e - x)), True) if ends else (x, False)
         up = math.sqrt(2 * GRAVITY * rise)
         drop = max(ledge.y - (self.y - rise), 1)
         t = up / GRAVITY + math.sqrt(2 * drop / GRAVITY)
         self.vx, self.vy = (x - self.x) / t, -up
         self.facing = 1 if self.vx >= 0 else -1
-        self.jump_to, self.ledge = ledge.id, None
+        self.jump_to, self.flop = ledge.id, wrong
+        win = self.w.window(ledge.owner)
+        self.leap_from = win and (ledge.owner, *win["g"][:2])
+        self.ledge = None
         self.enter("jump", t + 0.3)
 
+    def _aim_lost(self):
+        """In the air already, and the window it jumps at is closed or moved away."""
+        if not self.leap_from:
+            return False
+        wid, x, y = self.leap_from
+        win = self.w.window(wid)
+        return not win or math.dist(win["g"][:2], (x, y)) > 20
+
     # --- user --------------------------------------------------------------
-    def leave_alone(self, secs=90):
+    def leave_alone(self, secs=45):
         """No hunting right after the user played with the cat."""
         self.rest = max(self.rest, secs)
         self.tease = 0.0
 
     def poke(self):
         self.leave_alone()
-        if self.clicked():
+        self.noticed = self.calling
+        if self.napping:
+            if not self.clicks_of_late():              # a pat in its sleep
+                self.last_heart = -9.0
+                return self.stroke()
+            self.clicks = []
+        elif self.clicked():
             return
         self.emit("heart")
         self.say("mew" if random.random() < 0.7 else "trill")
@@ -147,6 +200,9 @@ class Brain(Mischief, Clutter, Play, Touch, Dance):
     def stroke(self):
         """One notch of the wheel over the cat."""
         self.leave_alone()
+        self.noticed = self.calling
+        if self.napping:
+            return self._stroke_asleep()
         if self.state == "home":
             if self.mood != "happy":
                 self._home("happy", 1.5)
@@ -162,10 +218,19 @@ class Brain(Mischief, Clutter, Play, Touch, Dance):
             self.last_heart = self.clock
             self.emit("heart")
 
+    def _stroke_asleep(self):
+        """It goes on sleeping, and likes it: pushes its head into the hand, purrs, in the end turns on its back."""
+        if not self.dozing and random.random() < 0.6:
+            self.say("trill")
+        self.left = max(self.left, 14)
+        self.last_stroke = self.clock
+        self._heart(0.5 if self.purr > ROLL else 0.9)
+
     def grab(self, pos):
         """Picked up by the scruff of the neck, like a mother cat does."""
         if self.state == "block":              # chased away from the text
             self.shooed = 180
+        self.noticed = self.calling
         self.fall()
         self.leave_alone()
         self.held = pos
@@ -175,12 +240,13 @@ class Brain(Mischief, Clutter, Play, Touch, Dance):
     def drop(self):
         if self.house and (abs(self.held[0] - self._door()[0]) < 50
                            and -75 < self.held[1] - self._door()[1] < 25):
+            self.housed = True
             return self.go_home()
         self._release()
 
     def let_go(self):
         """Stop hanging from the pointer: a click, a good shake, or tired paws."""
-        self.leave_alone(random.uniform(150, 360))
+        self.leave_alone(random.uniform(*TIRED))
         self._release()
 
     def _release(self):
@@ -201,7 +267,7 @@ class Brain(Mischief, Clutter, Play, Touch, Dance):
         self.x, self.y = self._door()
         self.vx = self.vy = 0.0
         self.enter("home")
-        self._home("lounge", random.uniform(25, 60))
+        self._home("lounge", random.uniform(6, 15) if self.calm else random.uniform(25, 60))
 
     def _home(self, mood, secs):
         self.mood, self.left = mood, secs
@@ -211,7 +277,7 @@ class Brain(Mischief, Clutter, Play, Touch, Dance):
             return self.fall()
         self.x, self.y = self._door()
         ids = {w["id"] for w in self.w.windows if w["kind"] != "dock"}
-        if self.known is not None and ids - self.known and self.mood == "lounge":
+        if self.known is not None and ids - self.known and self.mood == "lounge" and not self.calm:
             self.emit("bang")
         self.known = ids
         if self._wants_mess():                # nobody is looking
@@ -221,11 +287,13 @@ class Brain(Mischief, Clutter, Play, Touch, Dance):
         if self.left > 0:
             return
         if self.mood == "lounge":
-            self._home("nap", random.uniform(45, 120))
+            self._home("nap", random.uniform(240, 700) if self.calm == "sleep" else random.uniform(45, 120))
         elif self.mood == "nap":
             self._home("stretch", 2.6)
         elif self.mood == "happy":
             self._home("lounge", random.uniform(15, 40))
+        elif self.calm and self.stay_home:
+            self._home("lounge", random.uniform(20, 60))
         else:  # stretched and awake: off to wander about
             self.home_rest = random.uniform(120, 300)
             self.wander = True
@@ -259,8 +327,10 @@ class Brain(Mischief, Clutter, Play, Touch, Dance):
         self._roll_toys(dt)
         self._move_ball(dt)
         self._count_beats()
+        self._tick_habits(dt)
+        self.prowl_rest = max(0.0, self.prowl_rest - dt * self.much("hunt"))
         self.home_rest = max(0, self.home_rest - dt)
-        self.purr = min(self.purr + dt, ROLL + 1.5) if self.petted else max(0, self.purr - 2 * dt)
+        self.purr = min(self.purr + dt, ROLL + 1.5) if self.petted or self.dozing else max(0, self.purr - 2 * dt)
         if self.napping and int(self.clock / 1.5) != int((self.clock - dt) / 1.5):
             self.emit("zed")
         if self.state == "drag":
@@ -270,11 +340,9 @@ class Brain(Mischief, Clutter, Play, Touch, Dance):
         self.portals = [p for p in self.portals if self.clock - p[2] < PORTAL_LIFE]
         self.spell, self.whim = max(0, self.spell - dt), max(0, self.whim - dt * self.much("magic"))
         self._tick_pauses(dt)
-        if self.state == "feud":              # feud.py moves it
-            return
-        if self.state in ("flee", "hidden", "return"):
-            return self._hide_and_seek(dt)
         self._call_out()
+        if self._attend(dt):
+            return
         if self.state == "home":
             return self._step_home()
         if self.state in ("cast", "emerge"):
@@ -283,8 +351,6 @@ class Brain(Mischief, Clutter, Play, Touch, Dance):
             return self._away(dt)
         if self.state in ("fall", "jump"):
             return self._air(dt)
-        if self.state == "climb":
-            return self._climb(dt)
         if self.state == "pounce":
             return self._pounce(dt)
         if self.state == "hang":
@@ -301,28 +367,27 @@ class Brain(Mischief, Clutter, Play, Touch, Dance):
             return
         if self._play(dt):                    # the user comes before any prank
             return
+        if self.state == "ready":
+            return self._ready()
         if self.state == "cling":
             return self.fall() if self.left <= 0 else None
         if self.state in MISSIONS:
+            if self.state == "roam" and self.mission[0] in ("spot", "seat") and self._prey_near(dt):
+                return self._stalk_now()
             return self._mission(dt)
         if self._litter():
             return
-        if self._visit_editor() or self._bother_typist() or self._movie_time():
+        if self._watch_typist() or self._visit_editor() or self._bother_typist() or self._movie_time():
             return
         self._notice_windows()
-        if self.state in ("jump", "fall", "cast"):
+        if self.state in ("ready", "fall", "cast"):
             return
         if self.state == "stalk":
             return self._stalk(dt)
         if self._prey_near(dt):
-            self.goal = self.after = None
-            return self.enter("stalk", random.uniform(0.6, 1.1))
-        if self.beat and self.state in ("sit", "sleep", "idle"):
-            self.start_dance()
-        elif not self.beat and self.state == "dance":
-            self.enter("sit", 2)
-        if self.state == "dance":
-            self._dance_step(dt)
+            return self._stalk_now()
+        if self._habit(dt):
+            return
         if self.state in ("walk", "push"):
             self._walk(dt)
         elif self.left <= 0:
@@ -354,7 +419,7 @@ class Brain(Mischief, Clutter, Play, Touch, Dance):
         if not places:
             return False
         ledge, x = random.choice(places)
-        out = ledge.y - (26 if then else 78)
+        out = ledge.y - (GATE if then else 78)
         top = self.w.screen_at(x, ledge.y)[1]
         return self.dive(then, (x, max(top + 34, out)), ledge.y)
 
@@ -364,40 +429,48 @@ class Brain(Mischief, Clutter, Play, Touch, Dance):
         if not s[0] + 60 < self.x + self.facing * 46 < s[0] + s[2] - 60:
             self.facing = 1 if self.x < s[0] + s[2] / 2 else -1      # not out of the picture
         self.goal = self.after = None
-        self.trip = dict(then=then, start=(self.x, self.y), gate=(self.x + self.facing * 46, self.y - 34),
-                         out=out, floor=floor, opened=False)
+        self.trip = dict(then=then, start=(self.x, self.y), gate=(self.x + self.facing * 46, self.y - GATE),
+                         out=out and (out[0] - self.facing * HALF, out[1]), floor=floor, opened=0)
         self.spell, self.whim = 15.0, random.uniform(90, 240)
         self.enter("cast")
-        if self.magic:
-            self._open(*self.trip["gate"])
         return True
 
     def _travel(self, dt):
-        trip = self.trip
+        """What has passed the first portal looks out of the second one."""
+        trip, f = self.trip, self.facing
         if self.state == "cast":
-            if self.age < 0.5:                      # chanting
+            if self.age < WAIT:
                 if int(self.age * 9) != int((self.age - dt) * 9):
                     self.emit("spark")
+                doors = [trip["gate"]] + [trip["out"]] * bool(trip["out"])
+                if self.magic and trip["opened"] < len(doors) and self.age > CHANT + 0.12 * trip["opened"]:
+                    self._open(*doors[trip["opened"]])
+                    trip["opened"] += 1
                 return
-            u = min(1.0, (self.age - 0.5) / 0.4)    # leap in, shrinking
-            (x0, y0), (gx, gy) = trip["start"], trip["gate"]
-            self.scale = 1 - u * u
-            self.x = x0 + (gx - x0) * u
-            self.y = y0 + (gy + 26 - y0) * u - 26 * math.sin(math.pi * u)
-            if self.age > 0.8 and trip["out"] and not trip["opened"]:
-                trip["opened"] = True
-                self._open(*trip["out"])
-            if self.age > 1.0 and trip["then"] == "away":
+            off = THROUGH * (self.age - WAIT) - 46
+            self.x = trip["gate"][0] + f * off
+            if not self.magic:                      # it simply fades away
+                self.scale = max(0.0, 1 - (self.age - WAIT) / 0.4)
+            elif off > -HALF:
+                self.cut = -f * off, -f
+                self.twin = trip["out"] and (trip["out"][0] + f * off, trip["out"][1] + GATE)
+            if off < HALF:
+                return
+            if trip["then"] == "away":
                 self.enter("away", random.uniform(14, 26))
                 self.ed_orders.append("enter")
                 return
-            if self.age > 1.25:
-                self.enter("emerge")
-                self.scale = 0.0
-                self.x, self.y = trip["out"][0], trip["out"][1] + 26
-            return
-        self.scale = max(0.0, min(1.0, self.age / 0.35))
-        if self.scale >= 1:
+            self.x, self.y = trip["out"][0] + f * off, trip["out"][1] + GATE
+            return self.enter("emerge")
+        done = True
+        if trip.get("walk"):                        # nobody saw it go in
+            off = THROUGH * self.age - HALF
+            self.x, done = trip["out"][0] + f * off, off >= HALF
+            self.scale = 0.0 if self.age < 0 else 1.0 if self.magic else min(1.0, self.age / 0.35)
+            if self.magic and not done:
+                self.cut = -f * off, f
+        if done:
+            self.cut = None
             if trip["then"]:                        # came to do something here
                 self.y = trip["floor"]
                 self.mission, self.free = trip["then"], True
@@ -409,37 +482,6 @@ class Brain(Mischief, Clutter, Play, Touch, Dance):
             else:
                 self.lose_ground(0, -60)
 
-    # --- the mouse gets away ---------------------------------------------------
-    def run_and_hide(self):
-        """Out over the nearest edge of the desktop, and back after a few minutes."""
-        x0, x1, _ = self.w.bounds()
-        self.goal = self.after = self.mission = None
-        self.free = True
-        self.ledge = self.owner = None
-        self.refuge = (x0 - 60 if self.x - x0 < x1 - self.x else x1 + 60), self.y
-        self.enter("flee")
-
-    def _hide_and_seek(self, dt):
-        if self.state == "hidden":
-            if self.left <= 0:
-                x0, x1, _ = self.w.bounds()
-                s = self.w.screen_at(max(x0 + 1, min(x1 - 1, self.x)))
-                self.y = max(s[1] + 60, min(s[1] + s[3] - 6, self.y))
-                self.refuge = (s[0] + 90 if self.x < s[0] + s[2] / 2 else s[0] + s[2] - 90), self.y
-                self.free = True
-                self.enter("return")
-            return
-        step = (420 if self.state == "flee" else 90) * dt
-        dx = self.refuge[0] - self.x
-        self.facing = 1 if dx > 0 else -1
-        if abs(dx) > step:
-            self.x += self.facing * step
-        elif self.state == "flee":
-            self.x = self.refuge[0]
-            self.enter("hidden", random.uniform(120, 300))
-        else:
-            self.lose_ground()
-
     # --- hunting the pointer --------------------------------------------------
     def _prey_distance(self):
         return math.hypot(self.w.cursor[0] - self.x, self.w.cursor[1] - (self.y - 25))
@@ -448,21 +490,31 @@ class Brain(Mischief, Clutter, Play, Touch, Dance):
         """Only a pointer that keeps playing around the cat, without coming to it, is prey."""
         d = self._prey_distance()
         if d < 45:                                     # reaching for the cat
-            self.tease = 0.0
+            self.tease = max(0.0, self.tease - 3 * dt)
         elif abs(self.circling) > 5:                   # drawing circles is another game
             self.tease = 0.0
         elif d < SIGHT and math.hypot(*self.pull) > 100:
             self.tease += dt
         else:
-            self.tease = max(0.0, self.tease - dt / 2)
-        return (self.hunt and not self.rest and self.tease > 1.5 / self.much("hunt") ** 0.5
-                and self.state not in ("sleep", "happy", "petted", "stretch", "push"))
+            self.tease = max(0.0, self.tease - dt / 4)
+        return (self.hunt and not self.rest and self.tease > 1.0 / self.much("hunt") ** 0.5
+                and self.state not in ("sleep", "happy", "petted", "stretch", "push", "groom", "knead", "zoom"))
+
+    def _stalk_now(self):
+        self.goal = self.after = self.mission = None
+        self.prowl_rest = random.uniform(*PROWL)
+        self.enter("stalk", random.uniform(0.6, 1.1))
+
+    def _fancies_prey(self):
+        """Nobody teased it, but there is a pointer moving about."""
+        return (self.hunt and not self.rest and not self.prowl_rest and not self.calm and self.cursor_still < 4
+                and self._prey_distance() < 900 and not self.busy_typing(8) and not self.w.busy())
 
     def _stalk(self, dt):
         cx, cy = self.w.cursor
         d = self._prey_distance()
-        if not self.hunt or self.age > 4 or d > SIGHT * 1.7:
-            self.leave_alone(60)
+        if not self.hunt or self.age > 5 or d > SIGHT * 1.7:
+            self.leave_alone(20)
             return self.enter("look", 1.5)
         if abs(cx - self.x) > 6:
             self.facing = 1 if cx > self.x else -1
@@ -471,7 +523,7 @@ class Brain(Mischief, Clutter, Play, Touch, Dance):
             x = self.x + self.facing * WALK * self.pace * 0.6 * dt
             self.x = max(p.x0, min(p.x1, x)) if p else x
         elif d < 40:  # someone wants to pet or pick it up
-            self.leave_alone(60)
+            self.leave_alone(20)
             return self.enter("sit", 3)
         elif self.left <= 0:
             t = 0.2 + d / 700
@@ -495,7 +547,7 @@ class Brain(Mischief, Clutter, Play, Touch, Dance):
             self.emit("heart")
             return self.enter("hang", random.uniform(10, 16))
         if self.left < -0.05:
-            self.leave_alone(random.uniform(60, 150))
+            self.leave_alone(random.uniform(20, 50))
             self.fall(self.vx * 0.5, self.vy)
 
     def _hang(self, dt):
@@ -522,15 +574,16 @@ class Brain(Mischief, Clutter, Play, Touch, Dance):
         phase = self.beat[1]
         if phase < self.last_phase - 0.5:
             self.beats += 1
-            if self.state == "dance" and self.beats % (2 if self.lively > LIVELY else 4) == 0:
+            if self.beats % 8 == 0 and self.state in ("sit", "loaf") and not self.w.busy():
                 self.emit("note")
-            if self.state == "dance":
-                self._dance_beat()
         self.last_phase = phase
 
     def _air(self, dt):
         self.vy = min(self.vy + GRAVITY * dt, 1400)
         old = self.y
+        if self.state == "jump" and not self.flop and self._aim_lost():
+            self.flop = True
+            self.emit("bang")
         self.x += self.vx * dt
         self.y += self.vy * dt
         x0, x1, bottom = self.w.bounds()
@@ -541,8 +594,8 @@ class Brain(Mischief, Clutter, Play, Touch, Dance):
             return self.go_home() if self.house else self.fall(self.vx, self.vy)
         if self.vy > 0:
             target = self.jump_to if self.state == "jump" and self.left > 0 else None
-            for_us = self.w.landing(self.x, old, self.y)
-            if target and for_us and for_us.id != target:
+            for_us = self.w.landing(self.x, old, self.y, skip=self.jump_to if self.flop else None)
+            if target and not self.flop and for_us and for_us.id != target:
                 aim = self.w.ledge(target, self.x)
                 for_us = aim if aim and old <= aim.y <= self.y else None
             if for_us:
@@ -591,7 +644,7 @@ class Brain(Mischief, Clutter, Play, Touch, Dance):
             if not p:
                 if self._cling(self.ledge):
                     pass
-                elif self.state in ("sit", "sleep", "look", "walk", "push", "climb", "dance", "happy", "petted", "stretch"):
+                elif self.state in ("sit", "sleep", "look", "walk", "push", "ready", "happy", "petted", "stretch", "loaf", *OWN):
                     self.lose_ground()
                 else:                              # in the middle of a hunt or a game
                     self.fall()
@@ -604,7 +657,7 @@ class Brain(Mischief, Clutter, Play, Touch, Dance):
 
     def inherit(self, old, box, new):
         """The window under our feet goes on as another one, e.g. a picture that grows into its window: ride along."""
-        if self.owner != old or self.free or self.state not in ("sit", "sleep", "look", "walk", "dance", "happy", "petted"):
+        if self.owner != old or self.free or self.state not in ("sit", "sleep", "look", "walk", "loaf", "happy", "petted"):
             return
         self.ledge = self.owner = new
         if not self.surf:
@@ -645,7 +698,7 @@ class Brain(Mischief, Clutter, Play, Touch, Dance):
         ids = {w["id"] for w in self.w.windows if w["kind"] != "dock"}
         new = ids - self.known if self.known is not None else set()
         self.known = ids
-        if not new:
+        if not new or self.calm or self.dozing:
             return
         self.emit("bang")
         windows = {w["id"] for w in self.w.windows if w["id"] in new and w["kind"] == "win"}
@@ -660,22 +713,6 @@ class Brain(Mischief, Clutter, Play, Touch, Dance):
             g = self.w.window(next(iter(new)))["g"]
             self.facing = 1 if g[0] + g[2] / 2 > self.x else -1
             self.enter("look", 1.5)
-
-    def _climb(self, dt):
-        wall = next((k for k in self.w.walls if k.id == self.wall.id and k.side == self.wall.side), None)
-        if not wall or self.y > wall.bottom + 30:
-            return self.lose_ground()
-        self.y += wall.top - self.wall.top
-        self.x = wall.x
-        self.wall = wall
-        self.y -= CLIMB * dt
-        if self.y <= wall.top + 4:
-            x = wall.x + wall.side * 14
-            p = self.w.ledge(wall.id, x)
-            if not p:
-                return self.lose_ground(-wall.side * 60)
-            self.x = x
-            self.land(p)
 
     def _walk(self, dt):
         p = self.w.ledge(self.ledge, self.x)
@@ -709,11 +746,9 @@ class Brain(Mischief, Clutter, Play, Touch, Dance):
             wall = next((k for k in self.w.walls if k.id == after[1].id and k.side == after[1].side), None)
             if wall and abs(wall.x - self.x) < 40:
                 self.wall, self.facing = wall, wall.side
-                if after[0] == "push":
-                    return self.enter("push", random.uniform(0.8, 1.6))
-                self.x, self.y = wall.x, self.y - 6
-                self.ledge = self.owner = None
-                return self.enter("climb")
+                return self.enter("push", random.uniform(0.8, 1.6))
+        if after == "cursor" and self.ways["bunt"] and self.cursor_still > 0.8:
+            return self.enter("bunt", random.uniform(1.8, 3))
         self.enter("look" if after == "cursor" else "sit", random.uniform(1.5, 4))
 
     # --- choosing what to do next -------------------------------------------
@@ -723,15 +758,22 @@ class Brain(Mischief, Clutter, Play, Touch, Dance):
             if p.id == self.ledge:
                 continue
             x = max(p.x0 + 10, min(p.x1 - 10, self.x + random.uniform(-160, 160)))
-            if -500 < self.y - p.y < 330 and abs(x - self.x) < 420 and abs(self.y - p.y) > 8:
+            if -500 < self.y - p.y < 460 and abs(x - self.x) < 420 and abs(self.y - p.y) > 8:
                 top = min(self.y, p.y) - 80
                 if top > self.w.screen_at(x, p.y)[1] - 40:
                     out.append((p, x))
         return out
 
     def _decide(self):
+        if self.calm:
+            return self._settle()
         if self.state not in ("sleep", "stretch") and self._misbehave():
             return
+        if self.state != "sleep":
+            if self._fancies_prey():
+                return self._go(("prowl",))
+            if self.state != "stretch" and self._feels_like():
+                return
         if self.free:
             return self._decide_free()
         p = self.w.ledge(self.ledge, self.x)
@@ -748,14 +790,12 @@ class Brain(Mischief, Clutter, Play, Touch, Dance):
             options.append((8, "sleep"))
         walls = [k for k in self.w.walls if k.id != self.owner and p.x0 <= k.x - k.side * 4 <= p.x1
                  and k.top < self.y - 50 and k.bottom >= self.y - 40]
-        if walls:
-            options.append((3, "climb"))
         shovable = [k for k in walls if (self.w.window(k.id) or {}).get("movable")]
         if self.push and shovable:
             options.append((2 * self.much("push"), "push"))
         jumps = self._jump_targets()
         if jumps:
-            options.append((4, "jump"))
+            options.append((6, "jump"))
         if self.may["roam"]:
             options.append((8 * self.much("roam"), "roam"))
         if self.magic and not self.whim and self._far_places():
@@ -778,9 +818,9 @@ class Brain(Mischief, Clutter, Play, Touch, Dance):
             a, b = max(p.x0 + 6, self.x - 350), min(p.x1 - 6, self.x + 350)
             self.walk_to(random.uniform(min(a, b), max(a, b)))
         elif pick == "sleep":
-            self.enter("sleep", 20)
-        elif pick in ("climb", "push"):
-            k = random.choice(walls if pick == "climb" else shovable)
+            self.enter("sleep", 20) if self.state == "sleep" else self._to_sleep(20)
+        elif pick == "push":
+            k = random.choice(shovable)
             self.walk_to(k.x - k.side * 4, (pick, k))
         elif pick == "jump":
             elems = [j for j in jumps if j[0].kind == "elem"]
@@ -818,26 +858,36 @@ class Brain(Mischief, Clutter, Play, Touch, Dance):
         blink, facing = self.clock % 4.1 < 0.12, self.facing
         pose = "sit"
         if s in ("fall", "jump"):
-            pose, eyes = "air", "open" if s == "jump" else "wide"
+            pose, frame = ("leap", int(self.vy > 250)) if s == "jump" and not self.flop else ("air", 0)
+            eyes = "wide" if s == "fall" or self.flop else "open"
+        elif s == "ready":
+            eyes = "wide"
+            pose, frame = ("leap", 0) if self.left < REACH_UP else ("crouch", int(self.clock * 9))
         elif s == "cast":
-            pose, eyes = ("sit", "closed") if self.age < 0.5 else ("air", "wide")
+            going = self.age > WAIT
+            pose, frame = "walk" if going else "sit", int(self.clock * 14) if going else 0
+            eyes = "glow" if self.age > 0.12 else "closed"
         elif s == "emerge":
-            pose, eyes = "air", "happy"
+            pose, eyes, frame = "walk", "glow", int(self.clock * 14)
         elif s == "drag":
             calm = abs(self.body.angle) < 0.6
             pose, eyes = "scruff", "open" if calm else "wide"
         elif s == "roam":
-            pose, frame = "walk", int(self.clock * (7 if self.mission[0] in ("spot", "seat") else 14))
-        elif s == "feud":
-            pose, eyes = {"glare": ("crouch", "wide"), "idle": ("sit", "open")}.get(self.act, ("walk", "wide"))
-            frame = int(self.clock * {"glare": 9, "idle": 1.5}.get(self.act, 16))
+            sneaking = self.mission[0] == "prowl"
+            pose, frame = "crouch" if sneaking else "walk", int(self.clock * (7 if self.mission[0] in ("spot", "seat", "prowl") else 14))
+            eyes = "wide" if sneaking else eyes
         elif s in GAME or s in ("flip", "dizzy", "greet"):
             pose, eyes, frame, bob = self._play_look()
         elif s in TOUCHED or s == "perch":
             pose, eyes, frame = self._touch_look()
-        elif s in ("flee", "return"):
-            pose, eyes = "walk", "wide" if s == "flee" else "open"
-            frame = int(self.clock * (18 if s == "flee" else 9))
+        elif s in OWN:
+            pose, eyes, frame = self._habit_look()
+        elif s == "typist":
+            pose, eyes, frame = self._type_look()
+        elif s == "tohome" or s == "call" and self.jog:
+            pose, frame = "walk", int(self.clock * 14)
+        elif s == "loaf":
+            pose, eyes, frame = "lounge", self._blink_look(self._gaze(500)), int(self.clock * 0.7)
         elif s == "haul":
             pose, frame = "walk", int(self.clock * 14)
         elif s == "tug":
@@ -860,14 +910,19 @@ class Brain(Mischief, Clutter, Play, Touch, Dance):
         elif s == "stalk":
             pose, eyes, frame = "crouch", "wide", int(self.clock * 9)
         elif s == "pounce":
-            pose, eyes = "air", "wide"
+            pose, eyes = "leap", "wide"
         elif s == "hang":
             pose, frame = "hang", int(self.clock * 4)
             eyes = "wide" if self.shakes or abs(self.body.angle) > 0.7 else "happy" if self.age % 4 < 2 else "open"
-        elif s == "climb":
-            pose, frame, turn = "walk", int(self.clock * 8), -90 * self.wall.side
         elif self.napping:
-            pose, frame = "sleep", int(self.clock * 0.8)
+            pose, frame = "ball" if self.curl and s == "sleep" else "sleep", int(self.clock * 0.8)
+            eyes = "closed"
+            if self.dozing:
+                rubbed = self.clock - self.last_stroke < 0.5
+                pose, eyes, frame = "nuzzle", "happy", int(self.clock * (4 if rubbed else 1.5))
+                if self.purr > ROLL:
+                    turning = self.purr < ROLL + 0.3 or self.clock - self.last_stroke > 3.2
+                    pose, eyes = "roll" if turning else "belly", "closed"
         elif s == "stretch" or s == "home" and self.mood == "stretch":
             pose, eyes = "stretch", "closed" if self.left > 0.8 else "happy"
             frame = int(self.left > 0.5 and self.left < 2.0)
@@ -881,7 +936,7 @@ class Brain(Mischief, Clutter, Play, Touch, Dance):
         elif s == "happy":
             eyes = "happy"
         else:
-            eyes = self._gaze(500)
+            eyes = self._blink_look(self._gaze(5000 if s == "call" else 500))
         petted = self.petted
         if petted and self.purr > ROLL:
             turning = self.purr < ROLL + 0.3 or self.left < 0.3
@@ -890,19 +945,19 @@ class Brain(Mischief, Clutter, Play, Touch, Dance):
             rubbed = self.clock - self.last_stroke < 0.5
             frame = int(self.clock * (7 if rubbed else 1.2))
             eyes = "happy" if rubbed else "closed"
+        if pose in ("sit", "lounge") and self.said in ("mew", "meow") and self.clock - self.said_at < 0.5 and s != "happy":
+            eyes = "meow"
         if self.shaken and self.grounded:
             eyes = "wide"
-        elif blink and eyes not in ("wide", "happy", "dizzy"):
+        elif blink and eyes not in ("wide", "happy", "dizzy", "meow", "half", "glow"):
             eyes = "closed"
-        phones = self.beat is not None and s not in ("climb", "hang", "drag") and pose != "stretch"
-        if self.night and self.napping and not phones:
+        phones = self.beat is not None and s not in ("hang", "drag") and pose != "stretch"
+        if self.night and self.napping and not phones and pose in ("sleep", "nuzzle"):
             phones = "cap"
         if petted:
             bob = int(self.clock * 6) % 2   # purring
-        elif self.beat and (self.grounded or s == "home") and not self.napping and pose != "stretch":
-            phase = self.beat[1]
-            bob = 0 if s == "flip" else 2 if phase < 0.22 or phase > 0.92 else 1 if phase < 0.42 or phase > 0.82 else 0
-            if s == "dance":
-                pose, eyes, frame, bob, facing = self._dance_look(bob)
+        elif self.beat and (self.grounded or s == "home") and pose in ("sit", "lounge", "walk") and not self.napping:
+            phase = self.beat[1]                # nods along
+            bob = 2 if phase < 0.22 or phase > 0.92 else 1 if phase < 0.42 or phase > 0.82 else 0
         return dict(pose=pose, frame=frame % 12, eyes=eyes, bob=bob, phones=phones,
                     facing=facing, turn=turn)

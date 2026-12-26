@@ -12,10 +12,10 @@ ENTRY = FOLDER / f"{NAME}.json"
 
 if "--remove" in sys.argv:
     ENTRY.unlink(missing_ok=True)
-    print("برداشته شد:", ENTRY)
+    print("Removed:", ENTRY)
 else:
     (HERE / "host.py").chmod(0o755)
     FOLDER.mkdir(parents=True, exist_ok=True)
     ENTRY.write_text(json.dumps({"name": NAME, "description": "PixelPet", "path": str(HERE / "host.py"), "type": "stdio",
                                  "allowed_extensions": ["pixelpet@pixelpet.local"]}, indent=2))
-    print("آماده‌ست:", ENTRY)
+    print("Ready:", ENTRY)

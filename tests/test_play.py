@@ -1,4 +1,4 @@
-"""Games with the user. Run: python3 test_play.py"""
+"""Games with the user. Run: python3 tests/run.py play"""
 import collections
 import math
 import random
@@ -172,8 +172,4 @@ counts = [invites(level) for level in (0, 1, 3, 5)]
 print("invitations in two hours at off, 1, 3, 5:", counts)
 assert counts[0] == 0 and counts[1] <= 1 and 2 <= counts[2] <= 6 < counts[3], counts
 assert invites(5, "typing") == 0 and invites(5, "away") == 0
-# the other animals do not join in
-random.seed(1); w = World(); w.update({"w": [], "s": SCREEN, "c": [5, 5]}); d = Brain(w, 300, 1000, "dog")
-for i in range(90): d.step(1 / 30)
-d.enter("sit", 9); d.poke(); d.poke(); assert d.state == "happy"
 print("ok")

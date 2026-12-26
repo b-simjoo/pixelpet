@@ -116,9 +116,9 @@ class Bridge(QObject, Controls):
     def settings(self):
         QTimer.singleShot(0, self.panel)       # after the answer
 
-    @pyqtSlot(result=bool)
-    def quarrel(self):
-        return self.do_quarrel()
+    @pyqtSlot(bool, name="focus")
+    def set_focus(self, on):
+        self.do_focus(on)
 
     @pyqtSlot(str, int, int)
     def toss(self, what, vx, vy):

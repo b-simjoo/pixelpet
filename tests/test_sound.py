@@ -12,7 +12,7 @@ try:
     import objc  # noqa: F401
 except ImportError:
     sys.modules["objc"] = types.ModuleType("objc")
-sys.path.insert(0, str(Path(__file__).parent / "system"))
+sys.path.insert(0, str(Path(__file__).parents[1] / "system"))
 import mac_sound as m  # noqa: E402  by its short name: the package would load Qt
 from beat import RATE, BeatTracker  # noqa: E402
 

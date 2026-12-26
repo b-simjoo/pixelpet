@@ -80,8 +80,8 @@ async function badge() {
     const [tab] = await browser.tabs.query({ active: true, lastFocusedWindow: true });
     const stopped = tab && off.has(host(tab.url));
     browser.browserAction.setBadgeText({ text: stopped ? "✕" : native ? "" : "…" });
-    browser.browserAction.setTitle({ title: stopped ? "گربه توی این سایت نمیاد (کلیک: بیاد)"
-        : native ? "گربه توی این سایت میاد (کلیک: نیاد)" : "به گربه وصل نیست" });
+    browser.browserAction.setTitle({ title: stopped ? "The cat stays off this site (click to let it in)"
+        : native ? "The cat may come to this site (click to keep it out)" : "Not connected to the cat" });
 }
 
 browser.storage.local.get({ off: [] }).then((s) => { off = new Set(s.off); connect(); follow(); });

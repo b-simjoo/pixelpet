@@ -9,7 +9,6 @@ import time
 
 import numpy as np
 
-from mood import Mood
 
 RATE = 22050
 HOP = 256
@@ -32,12 +31,9 @@ class BeatTracker:
         self.bands /= self.bands.sum(1, keepdims=True)
         self.weights = np.array([2, 2, 2, 1.5, 1, 1, 1, 1, 1, 1.0])
         self.lags = np.arange(int(60 * FPS / BPM_MAX), int(60 * FPS / BPM_MIN) + 2)
-        self.mood = Mood()
         self.reset()
 
     def reset(self):
-        self.mood.reset()
-        self.feel = None        # how it feels, see mood.py
         self.tail = np.zeros(0)
         self.prev = None
         self.env = np.zeros(0)
@@ -60,7 +56,6 @@ class BeatTracker:
 
     def feed(self, samples, now):
         """now: clock time at which the last of these samples arrived."""
-        self.mood.feed(samples)
         data = np.concatenate([self.tail, samples])
         n = 0 if len(data) < WIN else (len(data) - WIN) // HOP + 1
         for i in range(n):
@@ -85,7 +80,6 @@ class BeatTracker:
             # centre of the newest analysis frame
             newest = now - (len(self.tail) + HOP - WIN / 2) / RATE
             self._estimate(newest)
-            self.feel = self.mood.judge(self.bpm)
 
     def _estimate(self, newest):
         env = self.env - np.convolve(self.env, np.ones(43) / 43, "same")
@@ -213,12 +207,12 @@ class Listener(threading.Thread):
         self.proc.wait()
 
     def state(self):
-        """(bpm, phase, beat period, mood) or None while there is no steady beat."""
+        """(bpm, phase, beat period) or None while there is no steady beat."""
         with self.lock:
             t = self.tracker
             if not t.locked:
                 return None
-            return t.bpm, t.phase(time.monotonic() - self.delay), t.period, t.feel
+            return t.bpm, t.phase(time.monotonic() - self.delay), t.period
 
     def report(self):
         return {"sure": round(self.tracker.confidence, 2), "delay": self.delay, "error": self.error}

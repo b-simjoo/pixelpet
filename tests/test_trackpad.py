@@ -1,4 +1,4 @@
-"""Gestures from fingers. Run: python3 test_trackpad.py"""
+"""Gestures from fingers. Run: python3 tests/run.py trackpad"""
 import math
 import random
 

@@ -1,4 +1,5 @@
-"""Pixel-art animals. The cat and the dog share one skeleton; the mouse has its own. Assembled from small text grids so the head can bob on its own."""
+"""The pixel-art cat and its house, assembled from small text grids so the head can bob on its own."""
+import math
 from functools import lru_cache
 
 from PyQt6.QtCore import Qt
@@ -10,7 +11,7 @@ COLORS = {
     "K": "#3b2530", "O": "#f29a4a", "S": "#cf6f2c", "C": "#ffe6c4", "P": "#f58f9d",
     "E": "#2a1b26", "W": "#ffffff", "H": "#37c2b8", "h": "#1f7f86",
     "B": "#a8683f", "b": "#7d4a2e", "D": "#7a5060", "T": "#d9485f", "t": "#a93149", "M": "#5fc9c0",
-    "R": "#ff4d6d", "N": "#8a6cff", "Z": "#7fb2ff", "Y": "#ffd23f",
+    "G": "#aeb7c4", "L": "#5cf0ff", "R": "#ff4d6d", "N": "#8a6cff", "Z": "#7fb2ff", "Y": "#ffd23f",
 }
 
 # what the user can recolour -> the letters it paints, with a lightness factor for shades
@@ -37,7 +38,7 @@ def set_look(look):
             COLORS[letter] = (base.lighter(light) if light >= 100 else base.darker(10000 // light)).name()
     if not look.get("striped", True):
         COLORS["S"] = COLORS["O"]
-    for cached in (animal, icon, house):
+    for cached in (cat, icon, house):
         cached.cache_clear()
 
 
@@ -60,6 +61,11 @@ EYES = {  # (x, y, colour) relative to the head
              (7, 4, "E"), (8, 4, "W"), (7, 5, "E"), (8, 5, "W")],
 }
 EYES["yawn"] = EYES["closed"] + [(x, y, "K") for x in (4, 6) for y in (6, 7)] + [(5, 6, "K"), (5, 7, "R"), (5, 8, "K")]
+EYES["meow"] = EYES["open"] + [(4, 7, "K"), (5, 7, "R"), (6, 7, "K"), (5, 8, "K")]
+EYES["half"] = [(3, 5, "E"), (7, 5, "E")]     # a slow blink
+EYES["glow"] = [(x + dx, 4 + dy, "W" if (dx, dy) in ((0, 0), (0, 1)) else "L") for x in (3, 7)
+                for dx in (-1, 0, 1) for dy in (-1, 0, 1, 2) if abs(dx) + (dy in (-1, 2)) < 2]
+EYES["lick"] = EYES["closed"] + [(5, 7, "R"), (6, 7, "R"), (6, 8, "R")]
 EYES["dizzy"] = [(x + dx, 4 + dy, "E") for x in (3, 7) for dx, dy in ((-1, -1), (1, -1), (0, 0), (-1, 1), (1, 1))]
 # pupils that follow something: "dx,dy" with dx, dy in -1..1
 EYES.update({f"{dx},{dy}": [(x + dx, y + dy, c) for x, y, c in EYES["open"]]
@@ -75,21 +81,7 @@ CAP = [  # for naps at night; its tip hangs down behind
     "NNNNNNNNNNN",
     "WWWWWWWWWWW",
 ]
-# a bulldog: frown, jowls, two teeth sticking up, a chest like a barrel
-DOG_HEAD = [
-    "..KK.....KK..",
-    ".KSSKKKKKSSK.",
-    "KSSSOOOOOSSSK",
-    "KSOKKOOOKKOSK",
-    "KOOOOOCOOOOOK",
-    "KOOOOCCCOOOOK",
-    "KOCCCPPPCCCOK",
-    "KCCCCCPCCCCCK",
-    "KCCWKKKKKWCCK",
-    ".KCCCCCCCCCK.",
-    "..KKKKKKKKK..",
-]
-DOG_BODY = [
+BODY = [
     ".KKKKKKKKKKKK.",
     "KOOSSSSOOOOOOK",
     "KOOSSSSOOOOOOK",
@@ -142,14 +134,6 @@ MOUSE_NAP = [
     "KOOOOOOOOKKOP",
     ".KKKKKKKKKKK.",
 ]
-# colours that differ from the (recolourable) cat
-COATS = {
-    "cat": {},
-    "dog": {"K": "#2e211d", "O": "#b27d50", "S": "#7c4f31", "C": "#f3e3cb", "P": "#1f1515", "E": "#1f1515"},
-    "mouse": {"K": "#3d2f36", "O": "#a88672", "C": "#ead9c8", "P": "#f7a3b0", "E": "#1d1216"},
-}
-_kind = "cat"  # whose picture is being drawn
-
 BODY = [
     ".KKKKKKKKKKKK.",
     "KOOSOOSOOSOOOK",
@@ -180,9 +164,21 @@ HANG = [
     ".KCCK..KCCK.",
     "..KK....KK..",
 ]
-# paws of a dancer on its hind legs, for the side they are drawn on; the other one is mirrored
-PAW_UP = [".KK...", "KCCK..", "KCCK..", "KOOK..", "KSOK..", "KOOK..", ".KOOK.", ".KSOOK", "..KOOO", "...KKO"]
-PAW_DOWN = ["...KKK", "..KOOK", ".KOOK.", "KOOK..", "KCCK..", ".KK..."]
+PAW = [".KK.", "KCCK", "KCCK", ".KK."]
+KEYS = [
+    ".KKKKKKKKKKKKKKKKKKKK.",
+    "KWGWWGWWGWWGWWGWWGWWGK",
+    "KGWWGWWWWWWWWWWGWWGWWK",
+    ".KKKKKKKKKKKKKKKKKKKK.",
+]
+LONG = [
+    ".KKKKKKKKKKKKKKKK.",
+    "KOOSOOSOOSOOSOOOOK",
+    "KOOSOOSOOSOOSOOOOK",
+    "KOOCCCCCCCCCCOOOOK",
+    ".KKKKKKKKKKKKKKKK.",
+]
+ARMS = ["KKKKKKK.", "OOOOOCCK", "KKKKKKK."]
 LOAF = [
     "...KKKKKKKKKK...",
     "..KOOSOOSOOSOK..",
@@ -250,21 +246,15 @@ ICONS = {
 
 
 def _grid(img, rows, x, y):
-    if _kind == "dog":
-        for base, own, dx, dy in ((HEAD, DOG_HEAD, -1, 0), (BODY, DOG_BODY, 0, -1), (SIT, DOG_SIT, -1, 0)):
-            if rows is base:
-                rows, x, y = own, x + dx, y + dy
     for j, row in enumerate(rows):
         for i, ch in enumerate(row):
-            if ch == "S" and _kind == "dog" and rows not in (DOG_HEAD, DOG_BODY, DOG_SIT):  # no stripes
-                ch = "O"
             if ch != ".":
                 _dot(img, x + i, y + j, ch)
 
 
 def _dot(img, x, y, ch):
     if 0 <= x < img.width() and 0 <= y < img.height():
-        img.setPixelColor(x, y, QColor(COATS[_kind].get(ch) or COLORS[ch]))
+        img.setPixelColor(x, y, QColor(COLORS[ch]))
 
 
 def _blank(w=SIZE, h=SIZE):
@@ -274,8 +264,6 @@ def _blank(w=SIZE, h=SIZE):
 
 
 def _tail(img, points):
-    if _kind == "dog":  # a stub
-        points = points[:3]
     for x, y in points:
         for dx, dy in ((-1, 0), (1, 0), (0, -1), (0, 1)):
             _dot(img, x + dx, y + dy, "K")
@@ -304,80 +292,9 @@ def _turned_head(img, x, y, eyes, phones, degrees):
     p.end()
 
 
-def _mouse(img, pose, frame, eyes, bob, phones):
-    def grid(rows, x, y):
-        _grid(img, [r.replace("P", "H") if phones and j < 3 else r for j, r in enumerate(rows)], x, y)
-
-    def eye(x, y):
-        if eyes in ("closed", "happy"):
-            _dot(img, x, y, "K")
-            _dot(img, x - 1, y, "K")
-        else:
-            _dot(img, x, y, "E")
-            _dot(img, x, y - 1, "W" if eyes == "wide" else "E")
-
-    if pose == "scruff":                    # held up by the tail
-        for y in range(0, 13):
-            _dot(img, 13 + (y // 3 % 2 if y > 2 else 0), y, "P")
-        body = _blank(11, 11)
-        _grid(body, MOUSE_SIT, 0, 0)
-        for x in (3, 7):
-            _dot(body, x, 4, "E")
-        p = QPainter(img)
-        p.drawImage(8 + frame % 2, 12, body.mirrored(True, True))
-        p.end()
-    elif pose in ("sleep", "roll"):
-        grid(MOUSE_NAP, 6, 20)
-        for x, y in ((6, 25), (5, 25), (4, 24), (4, 23)):
-            _dot(img, x, y, "P")
-    elif pose in ("walk", "air", "crouch", "stretch"):
-        for i, y in enumerate((22, 23, 23, 22, 21, 21)):
-            _dot(img, 5 - i, y - (i > 2 and frame % 2), "P")
-        for i, x in enumerate((8, 10, 14, 16)):
-            lift = pose == "walk" and (i + frame) % 2
-            if pose == "air":
-                x += -2 if i < 2 else 2
-            if not lift:
-                _dot(img, x, 25, "P")
-            _dot(img, x, 24, "P")
-        grid(MOUSE, 5, 15 + (pose == "crouch"))
-        eye(16, 20 + (pose == "crouch"))
-    else:                                   # everything else happens sitting up
-        for i, (x, y) in enumerate(((8, 25), (7, 25), (6, 24), (5, 24), (4, 23), (4, 22))):
-            _dot(img, x, y - (i > 3 and frame % 2), "P")
-        grid(MOUSE_SIT, 8, 15 + min(bob, 1))
-        eye(11, 19 + min(bob, 1))
-        eye(15 + (eyes in ("closed", "happy")), 19 + min(bob, 1))
-
-
 @lru_cache(maxsize=2048)
-def animal(kind, pose, frame=0, eyes="open", bob=0, phones=False, facing=1, turn=0):
-    """Any of the animals; the arguments are those of cat()."""
-    global _kind
-    _kind = kind
-    try:
-        if kind != "mouse":
-            return _draw(pose, frame, eyes, bob, phones, facing, turn)
-        img = _blank()
-        _mouse(img, pose, frame, eyes, bob, phones is True)
-        if facing < 0:
-            img = img.mirrored(True, False)
-        return img.transformed(QTransform().rotate(turn)) if turn else img
-    finally:
-        _kind = "cat"
-
-
-def cat(*args, **kwargs):
-    return animal("cat", *args, **kwargs)
-
-
-def head(kind, eyes="open"):
-    x, y, w, h = {"mouse": (8, 15, 11, 7), "dog": (7, 9, 13, 11)}.get(kind, (8, 9, 12, 10))
-    return animal(kind, "sit", 0, eyes).copy(x, y, w, h)
-
-
-def _draw(pose, frame, eyes, bob, phones, facing, turn):
-    """pose: walk | sit | sleep | air. bob: head drop in pixels. turn: degrees."""
+def cat(pose, frame=0, eyes="open", bob=0, phones=False, facing=1, turn=0):
+    """bob: head drop in pixels. turn: degrees. For the poses see below."""
     if facing < 0 and "," in eyes:  # mirrored below
         dx, dy = eyes.split(",")
         eyes = f"{-int(dx)},{dy}"
@@ -406,7 +323,7 @@ def _draw(pose, frame, eyes, bob, phones, facing, turn):
         _tail(img, [(4, 15), (3, 13), (3, 11), (4, 9), (5, 8)])
         for lx in (4, 7):
             for y in range(18, 26):
-                for i, c in enumerate("KOOK" if _kind == "dog" else "KOK"):
+                for i, c in enumerate("KOK"):
                     _dot(img, lx + i, y, "K" if y == 25 else c)
         for x in range(13, 24 + reach):
             for y, c in ((23, "K"), (24, "O"), (25, "K")):
@@ -429,6 +346,28 @@ def _draw(pose, frame, eyes, bob, phones, facing, turn):
         _grid(img, LOAF, 4, 20)
         _tail(img, [(4, 24), (5, 24), (6, 24), (7, 24)])
         _head(img, 12, 14 + frame % 2, "closed", phones)
+    elif pose == "nuzzle":  # still asleep, but pressing its head into the hand and kneading the air
+        _grid(img, LOAF, 4, 20)
+        _tail(img, [(4, 24), (3, 24), (2, 23), (1, 22 - frame // 2 % 2), (1, 21 - 2 * (frame // 2 % 2))])
+        _head(img, 11 + frame % 2, 13 - frame % 2, eyes, phones)
+        for x, up in ((17, frame % 2), (21, 1 - frame % 2)):
+            _grid(img, PAW, x, 22 - up)
+    elif pose in ("type", "knead"):  # frame: both paws up, the left one down, the right one down
+        front = pose == "type"
+        _tail(img, SIT_TAILS[frame // 3 % 2])
+        _grid(img, SIT, 7, 15 if front else 17)
+        _head(img, 8, 7 if front else 10, eyes, phones)
+        if front:
+            _grid(img, KEYS, 2, 22)
+        for x, down in ((8, frame % 3 == 1), (14, frame % 3 == 2)):
+            _grid(img, PAW, x, (20 if down else 17) if front else 22 if down else 19)
+    elif pose == "groom":  # frame 0, 1: licking a paw; 2, 3: washing the ear with it
+        _tail(img, SIT_TAILS[0])
+        _grid(img, SIT, 5, 17)
+        wash = frame % 4 > 1
+        _head(img, 7 if wash else 6, 10 if wash else 9 + frame % 2, "closed" if wash else "lick", phones)
+        rows = [".KK.", "KCCK", "KCCK", "KOOK", "KOOK", "KOOK"]
+        _grid(img, rows + ["KOOK"] * 2 if wash else rows, 15 if wash else 13, 11 + 2 * (frame % 2) if wash else 17)
     elif pose == "ball":  # rolled up, nose under the tail
         _grid(img, CURL, 4, 12)
         _head(img, 8, 14 + frame % 2, eyes, False)
@@ -442,11 +381,24 @@ def _draw(pose, frame, eyes, bob, phones, facing, turn):
         _grid(img, BODY, 4, 15)
         _grid(img, ARCH, 4, 12)
         _head(img, 13, 11, eyes, phones)
+    elif pose == "leap":  # stretched out in the air, or about to be; frame 1: paws down to land
+        _tail(img, [(3, 14), (2, 13), (1, 12), (1, 11), (0, 10)])
+        for x, y in ((0, 19), (1, 21)):
+            _grid(img, [r[::-1] for r in ARMS], x - 1, y)
+        for x, y in ((15, 19), (17, 21)):
+            if frame % 2:
+                for i, c in enumerate("KOK"):
+                    for j in range(5):
+                        _dot(img, x + 1 + i, y - 1 + j, "K" if j == 4 else c)
+            else:
+                _grid(img, ARMS, x, y)
+        _grid(img, LONG, 1, 15)
+        _head(img, 13, 9, eyes, phones)
     elif pose == "crouch":  # low to the ground, rump wiggling
         wag = frame % 2
         _tail(img, [(x + wag, y + 3) for x, y in TAILS[frame % 3]])
         for lx in LEG_X:
-            for i, c in enumerate("KOOK" if _kind == "dog" else "KOK"):
+            for i, c in enumerate("KOK"):
                 _dot(img, lx + i, 24, c)
                 _dot(img, lx + i, 25, "K")
         _grid(img, BODY, 3 + wag, 18)
@@ -460,14 +412,6 @@ def _draw(pose, frame, eyes, bob, phones, facing, turn):
         _tail(img, [(13, 17), (14, 19), (13 + frame % 3, 21), (12 + frame % 3, 23)])
         _grid(img, HANG, 7, 14)
         _head(img, 8, 6, eyes, phones)
-    elif pose == "cheer":  # up on the hind legs; frame: right paw up, left, both, none
-        sway = (1, -1, 0, 0)[frame % 4]
-        _tail(img, SIT_TAILS[frame % 2])
-        for side, up in ((0, frame % 4 in (1, 2)), (1, frame % 4 in (0, 2))):
-            rows, x, y = (PAW_UP, 2, 9) if up else (PAW_DOWN, 4, 17)
-            _grid(img, [r[::-1] for r in rows] if side else rows, 20 - x if side else x, y + bob)
-        _grid(img, HANG, 7, 17)
-        _head(img, 8 + sway, 8 + bob, eyes, phones)
     elif pose == "paw":  # sitting, batting at something in front
         _tail(img, SIT_TAILS[frame % 2])
         _grid(img, SIT, 5, 17)
@@ -486,15 +430,34 @@ def _draw(pose, frame, eyes, bob, phones, facing, turn):
                 dx, lift = (-2 if lx < 10 else 2), 0
             bottom = 25 - lift
             for y in range(21, bottom + 1):
-                for i, c in enumerate("KOOK" if _kind == "dog" else "KOK"):
+                for i, c in enumerate("KOK"):
                     _dot(img, lx + dx + i, y, "K" if y == bottom else c)
         _grid(img, BODY, 4, 16)
         _head(img, 13, 10 + bob, eyes, phones)
+    if eyes == "glow":
+        img = _shine(img)
     if facing < 0:
         img = img.mirrored(True, False)
     if turn:
         img = img.transformed(QTransform().rotate(turn))
     return img
+
+
+def _shine(img):
+    """Light around the glowing eyes."""
+    lamps = [(x, y) for x in range(SIZE) for y in range(SIZE) if img.pixelColor(x, y).name() == COLORS["L"]]
+    out = img.copy()
+    for y in range(SIZE):
+        for x in range(SIZE):
+            d = min((math.hypot(x - a, y - b) for a, b in lamps), default=9)
+            if 0 < d < 4.5:
+                old, k = img.pixelColor(x, y), 0.4 * (1 - d / 4.5)
+                if old.alpha():
+                    c = [round(o + (n - o) * k) for o, n in zip((old.red(), old.green(), old.blue()), (92, 240, 255))]
+                    out.setPixelColor(x, y, QColor(*c))
+                else:
+                    out.setPixelColor(x, y, QColor(92, 240, 255, round(255 * k)))
+    return out
 
 
 def bend(img, amount, waist=14):
@@ -550,7 +513,9 @@ def icon(name):
 
 def sheet(path, scale=6):
     """Preview of every pose, for checking the art."""
-    cells = [cat("walk", f) for f in range(4)] + [
+    cells = [cat("leap", 0), cat("leap", 1, "wide"), cat("sit", 0, "glow"), cat("walk", 1, "glow")] + [cat("type", f) for f in range(3)] + [cat("knead", f, "happy") for f in range(3)] + [
+        cat("groom", f) for f in range(4)] + [cat("nuzzle", f, "happy") for f in range(2)] + [
+        cat("sit", 0, "half"), cat("sit", 0, "meow")] + [cat("walk", f) for f in range(4)] + [
         cat("sit", 0), cat("sit", 1, "happy"), cat("sit", 0, "closed", 0, True),
         cat("sit", 1, "happy", 2, True), cat("sleep"), cat("air", 0, "wide"),
         cat("walk", 1, turn=-90), cat("walk", 1, facing=-1, turn=90),
@@ -558,7 +523,7 @@ def sheet(path, scale=6):
         cat("scruff", 0), cat("scruff", 1, "closed"), cat("lounge", 0, "1,-1"), cat("lounge", 1, "happy", 1, True),
         cat("stretch", 0, "closed"), cat("stretch", 1, "happy"),
         cat("roll", 0, "happy"), cat("belly", 0, "closed"), cat("belly", 1, "happy"), cat("belly", 2, "happy", 0, True)]
-    out = _blank(6 * SIZE * scale, 5 * SIZE * scale)
+    out = _blank(6 * SIZE * scale, 7 * SIZE * scale)
     out.fill(QColor("#9fb4c7"))
     p = QPainter(out)
     for i, c in enumerate(cells):

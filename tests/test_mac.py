@@ -43,10 +43,9 @@ class Sound:
     def __init__(self, data):
         self.data, self.playing, self.volume = data, False, 0
         Sound.last = self
-        Sound.made.append(self)
 
     def __getattr__(self, name):
-        return {"isPlaying": lambda: self.playing, "play": lambda: setattr(self, "playing", True), "stop": lambda: setattr(self, "playing", False),
+        return {"isPlaying": lambda: self.playing, "play": lambda: (setattr(self, "playing", True), Sound.made.append(self)), "stop": lambda: setattr(self, "playing", False),
                 "setVolume_": lambda v: setattr(self, "volume", v), "setLoops_": lambda y: None}[name]
 
 
@@ -227,7 +226,7 @@ QCursor.setPos(700, 20); run(.08); assert p.world.cursor == (700, 20)
 p.timer.start()
 # the Accessibility helper: only when a setting needs it, and no question before the user presses the button
 b, hands = p.brain, mac.hands()
-for key in ("push", "tug", "shrink", "elements", "typing", "eat"): p.change(key, False)
+for key in ("push", "tug", "shrink", "elements", "typing", "eat", "typist"): p.change(key, False)
 run(.3); assert hands.proc is None and system.permission() is None
 state["windows"] = [BAR, window(2, 20, 140, 330, 500, 300), window(5, 21, 900, 330, 300, 300)]
 p.change("tug", True); run(2, until=system.permission); assert system.permission() and not told("ask") and not told("can")
@@ -251,8 +250,8 @@ p.world.windows.append(wins[0]); p.bridge.screens = scr; p.bridge.carry({"id": "
 assert told("restore")[-1] == ["m8", 20, [0, 30, 1637, 994], [0, 30, 1637, 994]]
 p.change("elements", True); run(3, until=lambda: p.world.elements); assert p.world.elements == [[10, 50, 80, 30]] and p.world.elem_owner == "m2"
 p.change("elements", False); assert not p.world.elements
-p.change("typing", True); run(1, until=lambda: b.caret); assert b.caret == (300, 400, 16) and told("watch")[-1] is True
-b.want_bite = True; run(1, until=lambda: p.access.eaten); assert p.access.eaten == "word"
+b.caret = None; p.change("typing", True); run(5, until=lambda: b.caret); assert b.caret == (300, 400, 16) and told("watch")[-1] is True
+b.want_bite = True; run(5, until=lambda: p.access.eaten); assert p.access.eaten == "word"
 assert json.loads(p.bridge.do_status())["hands"]["trusted"] is True
 p.change("typing", False); p.change("tug", False); run(.3); assert hands.proc is None and not p.world.window("m2")["movable"]
 # as an app it is its own helper; an autostart entry of another copy does not count
@@ -319,11 +318,11 @@ p.settings["volume"] = 0; b.stroke(); run(3, until=lambda: not hum.playing); ass
 b.enter("sit", 9); b.stroke(); run(.5); assert hum.playing; run(4, until=lambda: not hum.playing); assert not hum.playing
 p.change("purr", False); b.enter("sit", 9); b.stroke(); run(.3); assert not hum.playing
 # it answers a click, not too often, and not at all when told so
-b.cry = None; b.clicks = []; b.said_at = -9; n = len(Sound.made); b.enter("sit", 9); b.poke(); run(.2); assert len(Sound.made) == n + 1 and abs(Sound.last.volume - .09) < .001
+b.cry = None; b.clicks = []; b.said_at = -9; n = len(Sound.made); b.enter("sit", 9); b.poke(); run(.2); assert len(Sound.made) == n + 1 and abs(Sound.made[-1].volume - .09) < .001
 b.poke(); assert b.cry is None
 b.said_at = -9; p.change("meow", False); b.enter("sit", 9); b.say("yawn"); run(.2); assert len(Sound.made) == n + 1 and b.cry is None
 p.change("meow", True); p.open_panel(); p.panel.volume.setValue(50); run(.6); assert p.settings["volume"] == 50 and json.loads(pet.CONFIG.read_text())["volume"] == 50
-assert abs(max(s.volume for s in Sound.made) - .25) < .001 and p.panel.percent.text() == "۵۰٪"; p.panel.close(); policy.clear(); policy.append(1); given.clear()
+assert abs(max(s.volume for s in Sound.made) - .25) < .001 and p.panel.percent.text() == "50%"; p.panel.close(); policy.clear(); policy.append(1); given.clear()
 # talking to it, and only one at a time
 import subprocess  # noqa: E402
 CLIENT = ("import json,socket,sys; s=socket.socket(socket.AF_UNIX); s.connect(sys.argv[1]); "
@@ -350,7 +349,7 @@ system.set_autostart(False); assert not system.autostart_on()
 p.open_panel(); run(.1)
 for key, box in p.panel.boxes.items():
     assert box.isEnabled() == (key not in mac.MISSING), key
-p.panel.tabs.setCurrentIndex(1); p.change("tug", True); run(2.2); assert p.panel.wish_row.isVisible() and p.panel.wish.text(); p.panel.grab().save(os.path.join(home, "panel.png"))
+p.panel.open_page("pranks"); p.change("tug", True); run(2.2); assert p.panel.wish_row.isVisible() and p.panel.wish.text(); p.panel.grab().save(os.path.join(home, "panel.png"))
 if len(sys.argv) > 1:
     Path(sys.argv[1]).write_bytes(Path(home, "panel.png").read_bytes())
 assert policy == [1, 0]                           # in the Dock while the panel is open

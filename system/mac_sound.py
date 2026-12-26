@@ -265,12 +265,12 @@ class Listener(threading.Thread):
             tap.close()
 
     def state(self):
-        """(bpm, phase, beat period, mood) or None while there is no steady beat."""
+        """(bpm, phase, beat period) or None while there is no steady beat."""
         with self.lock:
             t = self.tracker
             if not t.locked:
                 return None
-            return t.bpm, t.phase(time.monotonic() - self.delay), t.period, t.feel
+            return t.bpm, t.phase(time.monotonic() - self.delay), t.period
 
     def report(self):
         return {"playing": self.playing, "listening": self.listening, "deaf": self.deaf, "loud": round(self.loud, 4),

@@ -153,7 +153,7 @@ class World:
     def ledge(self, lid, x, slack=6):
         return next((p for p in self.ledges if p.id == lid and p.x0 - slack <= x <= p.x1 + slack), None)
 
-    def landing(self, x, y0, y1):
+    def landing(self, x, y0, y1, skip=None):
         """First ledge crossed when falling from y0 to y1."""
-        hits = [p for p in self.ledges if p.x0 <= x <= p.x1 and y0 <= p.y <= y1]
+        hits = [p for p in self.ledges if p.id != skip and p.x0 <= x <= p.x1 and y0 <= p.y <= y1]
         return min(hits, key=lambda p: p.y) if hits else None

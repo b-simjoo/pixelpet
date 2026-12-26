@@ -2,7 +2,7 @@
     "name": "pixelpet",
     "displayName": "PixelPet",
     "description": "Lets the PixelPet desktop cat jump into your editor and sit on what you type.",
-    "version": "1.0.0",
+    "version": "1.0.1",
     "publisher": "pixelpet",
     "license": "MIT",
     "engines": { "vscode": "^1.75.0" },
@@ -12,7 +12,7 @@
     "main": "./extension.js",
     "contributes": {
         "commands": [
-            { "command": "pixelpet.shoo", "title": "PixelPet: گربه رو از ادیتور بیرون کن" }
+            { "command": "pixelpet.shoo", "title": "PixelPet: Chase the cat out of the editor" }
         ],
         "configuration": {
             "title": "PixelPet",
@@ -20,12 +20,12 @@
                 "pixelpet.enabled": {
                     "type": "boolean",
                     "default": true,
-                    "description": "گربه اجازه داشته باشه بیاد توی ادیتور."
+                    "description": "Let the cat come into the editor."
                 },
                 "pixelpet.eatWords": {
                     "type": "boolean",
                     "default": true,
-                    "description": "اگه «خوردن کلمه» توی منوی گربه روشنه، اینجا هم کار کنه. با Ctrl+Z برمی‌گرده."
+                    "description": "If the cat may eat words, let it do so here, too. Undo brings the word back."
                 }
             }
         }

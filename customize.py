@@ -1,4 +1,4 @@
-"""The "cat's looks" page: ready-made cats, a colour per part, and a live preview."""
+"""The "Looks" page: ready-made cats, a colour per part, and a live preview."""
 import random
 
 from PyQt6.QtCore import QSize, Qt, QTimer
@@ -8,24 +8,24 @@ from PyQt6.QtWidgets import (QCheckBox, QColorDialog, QGridLayout, QGroupBox, QH
 
 import sprites
 
-PARTS = [("coat", "بدن"), ("stripes", "راه‌راه‌ها"), ("belly", "شکم و پنجه‌ها"), ("nose", "بینی و گوش"),
-         ("eyes", "چشم‌ها"), ("outline", "خط دور"), ("phones", "هدفون و تشک"), ("roof", "سقف خونه")]
+PARTS = [("coat", "Coat"), ("stripes", "Stripes"), ("belly", "Belly and paws"), ("nose", "Nose and ears"),
+         ("eyes", "Eyes"), ("outline", "Outline"), ("phones", "Headphones, cushion"), ("roof", "Roof")]
 
 PRESETS = [
-    ("نارنجی", {}),
-    ("سیاه", dict(coat="#45404f", stripes="#363140", belly="#5b5568", nose="#d98a9b", eyes="#ffe14d",
+    ("Ginger", {}),
+    ("Black", dict(coat="#45404f", stripes="#363140", belly="#5b5568", nose="#d98a9b", eyes="#ffe14d",
                   outline="#17131d", phones="#9b7bff", roof="#6d5bd0")),
-    ("کت‌وشلواری", dict(coat="#45404f", stripes="#363140", belly="#fbf7f2", nose="#f58f9d", eyes="#9be564",
+    ("Tuxedo", dict(coat="#45404f", stripes="#363140", belly="#fbf7f2", nose="#f58f9d", eyes="#9be564",
                         outline="#17131d", phones="#ff5f6d", roof="#3f6fd1")),
-    ("خاکستری", dict(coat="#a3adba", stripes="#76818f", belly="#eef2f6", nose="#f0a0ad", eyes="#2b3a4a",
+    ("Grey", dict(coat="#a3adba", stripes="#76818f", belly="#eef2f6", nose="#f0a0ad", eyes="#2b3a4a",
                      outline="#39414d", phones="#ffb347", roof="#4f86c6")),
-    ("سفید", dict(coat="#fbf7f0", stripes="#ece3d6", belly="#ffffff", nose="#ffacb8", eyes="#2f7fd0",
+    ("White", dict(coat="#fbf7f0", stripes="#ece3d6", belly="#ffffff", nose="#ffacb8", eyes="#2f7fd0",
                   outline="#6d5f66", phones="#ff8fb1", roof="#ff8fb1")),
-    ("شکلاتی", dict(coat="#9c6b4a", stripes="#734a31", belly="#ecd2b3", nose="#e58f8f", eyes="#22140f",
+    ("Chocolate", dict(coat="#9c6b4a", stripes="#734a31", belly="#ecd2b3", nose="#e58f8f", eyes="#22140f",
                     outline="#35211a", phones="#7ccf7a", roof="#4c9a5b")),
-    ("کرم", dict(coat="#f1dcb8", stripes="#dcbb8a", belly="#fff8ea", nose="#f2a0a0", eyes="#4a3326",
+    ("Cream", dict(coat="#f1dcb8", stripes="#dcbb8a", belly="#fff8ea", nose="#f2a0a0", eyes="#4a3326",
                  outline="#6b5140", phones="#6fb7e9", roof="#e08e45")),
-    ("صورتی", dict(coat="#ffb3cf", stripes="#ff8bb4", belly="#fff0f6", nose="#ff5f92", eyes="#5a2244",
+    ("Pink", dict(coat="#ffb3cf", stripes="#ff8bb4", belly="#fff0f6", nose="#ff5f92", eyes="#5a2244",
                    outline="#7a3358", phones="#8ce0d2", roof="#b57bee")),
 ]
 
@@ -90,10 +90,9 @@ class Customize(QWidget):
         super().__init__()
         self.changed = changed
         self.look = clean(look)
-        self.setLayoutDirection(Qt.LayoutDirection.RightToLeft)
         self.preview = Preview()
 
-        ready = QGroupBox("گربه‌های آماده")
+        ready = QGroupBox("Ready-made")
         grid = QGridLayout(ready)
         for i, (name, colours) in enumerate(PRESETS):
             b = QToolButton(text=name, icon=QIcon(portrait(colours)), iconSize=QSize(40, 40))
@@ -102,7 +101,7 @@ class Customize(QWidget):
             b.clicked.connect(lambda _, c=colours: self.apply({**c, "striped": True}))
             grid.addWidget(b, i // 4, i % 4)
 
-        own = QGroupBox("رنگ‌های خودت")
+        own = QGroupBox("Your own colours")
         grid = QGridLayout(own)
         self.swatches = {}
         for i, (part, name) in enumerate(PARTS):
@@ -111,17 +110,18 @@ class Customize(QWidget):
             b.clicked.connect(lambda _, k=part, n=name: self.pick(k, n))
             self.swatches[part] = b
             grid.addWidget(b, i // 4, i % 4)
-        self.striped = QCheckBox("راه‌راه باشه")
+        self.striped = QCheckBox("Striped")
         self.striped.toggled.connect(lambda on: self.apply({**self.look, "striped": on}))
         grid.addWidget(self.striped, 2, 0, 1, 2)
 
-        lucky = QPushButton("شانسی")
+        lucky = QPushButton("Surprise me")
         lucky.clicked.connect(self.shuffle)
         buttons = QHBoxLayout()
         buttons.addWidget(lucky)
         buttons.addStretch(1)
 
         box = QVBoxLayout(self)
+        box.setContentsMargins(0, 0, 0, 0)
         box.addWidget(self.preview, 0, Qt.AlignmentFlag.AlignCenter)
         for w in (ready, own):
             box.addWidget(w)

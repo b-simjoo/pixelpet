@@ -1,36 +1,47 @@
 # PixelPet
 
-A small pixel-art cat (optionally with a dog and a mouse) that lives on the user's windows. Runs on KDE Plasma
+A small pixel-art cat that lives on the user's windows. Runs on KDE Plasma
 (Wayland), where it is complete; the macOS version is being built in stages.
 
 ## With the user
-- Answer in informal Persian. UI texts are informal Persian too.
+- Answer in informal Persian. Everything in the repository is English, the UI too.
+- The dog, the mouse and dancing were removed on request (first commit has them). Nodding to music stays.
 - Keep the pet small and calm: new things should mostly answer something the user does.
 - Never test sound on music the user is playing: use `test-beat-126bpm.wav`.
 - Screenshots of the desktop show private things: crop close to the pet, delete them afterwards.
 
 ## Map
-- No Qt, all behaviour: `brain.py` with the mixins `mischief.py`, `clutter.py`, `play.py`, `touch.py`, `dance.py`; `feud.py`, `world.py`, `swing.py`.
-- Drawing: `sprites.py`, `toys.py`, `voice.py` (sounds), `cloud.py`, `portal.py`, `ball.py`. Windows and settings: `pet.py`, `panel.py`, `customize.py`.
+- No Qt, all behaviour: `brain.py` with the mixins `mischief.py`, `clutter.py`, `play.py`, `touch.py`, `habits.py` (what makes it a cat), `focus.py` (timer and what the cat does about it); `world.py`, `swing.py`.
+- Drawing: `sprites.py`, `toys.py`, `voice.py` (sounds), `portal.py`, `ball.py`. Windows and settings: `pet.py`, `panel.py`, `customize.py`.
 - `system/`: everything that depends on the desktop. `__init__.py` lists the interface; `linux.py`, `mac.py`, and
   `controls.py` (what both can be asked from outside). Nothing outside `system/` may import D-Bus, gi, X11 or PyObjC.
-- `mood.py`, `beat.py` (tempo tracking is portable, its `Listener` uses parec), `elements.py`, `idle.py`, `xshape.py`, `bridge.js`, `ripple/` serve Linux.
+- `beat.py` (tempo tracking is portable, its `Listener` uses parec), `elements.py`, `idle.py`, `xshape.py`, `bridge.js`, `ripple/` serve Linux.
 - `firefox/`: extension, `host.py` (started by Firefox, joins it to the pet) and `install.py`; `web.py` is the pet's end. Only shapes and
   "a video plays" leave the page: never addresses, titles or text.
   The user has a signed copy installed (same code): a change in `firefox/*.js` needs a new signature, so prefer to fix things in `web.py`.
 - `vscode/`: the extension; it finds the pet at `$XDG_RUNTIME_DIR/pixelpet.sock` or `/tmp/pixelpet.sock`.
+
+## Settings
+A setting is a key in `DEFAULTS` (`pet.py`), a row in `panel.py`, and a line in `Pet.apply`. How often or how much: `levels`, 1 to 5,
+read with `Brain.much`. Code asks `Pet.wants(key)`, never `settings[key]`: focus switches things off for a while (`PAUSED`).
+
+## Movement
+- Never vertically up a wall: it jumps. `jump()` gets ready (`ready`: crouch, aim, stretch), `_leap()` flies. A jump goes wrong now and
+  then (`clumsy`), and always when the window it aims at closes or moves meanwhile (`flop`): then it falls, whatever "roam" says.
+- Portals: the eyes glow, the portals open, then the cat walks through; `cut` and `twin` show each half where it is.
+- Hunting must keep working while it roams (`_prey_near` in `step`) and without being teased (`PROWL`): `tests/test_often.py`.
+- Petting a sleeping cat never wakes it; three quick clicks do.
 
 ## Falling
 With "roam" on the cat never drops by itself: `lose_ground` lets it stay in the air when a window goes, and it walks down to an edge (`_seat`).
 Only what the user does (dropping, throwing, a hunt or game that ends in the air) makes it fall. New code: `lose_ground`, not `fall`.
 
 ## Tests
-`test_brain.py`, `test_play.py`, `test_touch.py`, `test_trackpad.py`, `test_swing.py`, `test_beat.py`, `test_web.py`, `test_mac.py`, `test_hands.py`, `test_sound.py`, `test_dance.py`, `test_roam.py`, `test_voice.py`: each is a plain script that prints `ok`
-("all good" for beat). Run them in parallel. `test_mac.py` and `test_hands.py` use stand-ins for Apple's frameworks and prove nothing about macOS.
+`python3 tests/run.py [name ...]` runs `tests/test_*.py`, each a plain script, several at a time. `test_mac.py` and `test_hands.py` use stand-ins for Apple's frameworks and prove nothing about macOS.
 
 ## macOS
 Setup: `python3 -m venv .venv && .venv/bin/pip install -r requirements.txt`, then `.venv/bin/python pet.py`.
-Talk to it: `.venv/bin/python pet.py --tell status` (or `look`, `portal`, `quarrel`, `mess 12`, `toss ball 700 -600`).
+Talk to it: `.venv/bin/python pet.py --tell status` (or `look`, `portal`, `focus 1`, `mess 12`, `toss ball 700 -600`).
 
 ### Stage 1, written without a Mac: check every line
 - [x] starts; no Dock icon; one at a time; never takes the focus (macOS 27.2.1, two Qt variables in `prepare()`)
@@ -83,12 +94,18 @@ a wheel and drops the momentum. No permission needed. This Mac's trackpad has ne
 ### Music (`system/mac_sound.py`): what the Mac plays, never the microphone
 A Core Audio process tap feeds `beat.BeatTracker`; it exists only while another program plays. Only in PixelPet.app: started otherwise macOS would
 ask for the terminal or Python. No permission means only zeros: `deaf` in `--tell status`, `music`. `PIXELPET_LISTEN_PID` limits it to one program, for tests.
-- [x] the built app hears `test-beat-126bpm.wav` played by afplay: 126.0 BPM, the cat dances, lets go when it ends (macOS 27.2.1)
-- `dance.py`: nod first, then a new move every eight beats, chosen by the mood (`TASTE`); paws and landings on the beat
-- `mood.py`: calm or lively from tempo, bass and fullness, fitted to the labelled Apple Loops; about 3 in 4 right on loops it had not seen. "Cheerful"
-  against "Dark" could not be learned (it only learned the genre), major or minor is weak: hardly used. `--tell status`: `mood`, `move`
-- [ ] the mood of real songs; a fast song followed at half its tempo counts as calmer than it is
+- [x] the built app hears `test-beat-126bpm.wav` played by afplay: 126.0 BPM, lets go when it ends (macOS 27.2.1)
 - [ ] the nod is on the beat for eye and ear, also with Bluetooth headphones (`Core.delay`, `BLUETOOTH_DELAY`); real songs
+- [ ] typing along uses the caret messages of `mac_hands.py`: it never sees keys
 ### Later
 4. The bent light around portals: live capture of the small area under it. Must not freeze or hide the window below, nor disturb typing.
 5. Remove finished settings from `MISSING`/`NOTES` in `system/mac.py`.
+
+## Windows (not started)
+Needs `system/windows.py` with the names in `system/__init__.py`; nothing else should have to change. In this order:
+1. Bridge: `EnumWindows`, `DwmGetWindowAttribute` (extended frame bounds, cloaked), taskbar and work area, pointer, scaling per monitor;
+   moving with `SetWindowPos`. `adopt`/`set_clickable`: `WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW`, and a window region or `WM_NCHITTEST`.
+   One at a time and `--tell`: `QLocalServer` (a named pipe; `EditorLink.PATH`, `web.PATH` and the VS Code extension use Unix paths now).
+2. Idle (`GetLastInputInfo`), lock screen, autostart (registry `Run`), sounds, `Listener` (WASAPI loopback into `beat.BeatTracker`).
+3. UI Automation for controls, caret and eating words, in a process of its own like `mac_hands.py`.
+4. The bent light: `Windows.Graphics.Capture` of the small area; portals work without it. An installer.

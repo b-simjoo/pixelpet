@@ -48,8 +48,8 @@ function command(m) {
 
 function showStatus() {
     if (!status) return;
-    status.text = here() ? "🐱 پیشته!" : "🐱";
-    status.tooltip = here() ? "گربه رو از ادیتور بیرون کن" : "PixelPet وصله";
+    status.text = here() ? "🐱 Shoo!" : "🐱";
+    status.tooltip = here() ? "Chase the cat out of the editor" : "PixelPet is connected";
     socket ? status.show() : status.hide();
 }
 
@@ -200,7 +200,7 @@ async function eat() {
         if (done) {
             strike("chew", 1600);
             send({ ate: word[0] });
-            vscode.window.setStatusBarMessage(`🐱 گربه «${word[0]}» رو از خط ${at.line + 1} خورد! (Ctrl+Z)`, 15000);
+            vscode.window.setStatusBarMessage(`🐱 The cat ate “${word[0]}” on line ${at.line + 1}! (Undo brings it back)`, 15000);
             return;
         }
     }

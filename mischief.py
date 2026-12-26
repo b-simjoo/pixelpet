@@ -7,10 +7,13 @@ import random
 
 from world import Ledge
 
-MISSIONS = ("roam", "yank", "tug", "block", "paw", "movie")
-OPTIONS = ("roam", "shrink", "tug", "typing", "eat", "elements", "clutter")
+GATE = 34                # the middle of a portal is this far above the feet of who walks through
+
+MISSIONS = ("roam", "yank", "tug", "block", "paw", "movie", "typist")
+OPTIONS = ("roam", "shrink", "tug", "typing", "eat", "elements", "clutter", "typist")
 AMOUNTS = (0.25, 0.5, 1.0, 2.0, 4.0)   # how much naughtier than normal, for levels 1 to 5
-PAUSE = {"shrink": (120, 300), "tug": (50, 130), "elements": (40, 110)}  # seconds, at the normal level
+PAUSE = {"shrink": (120, 300), "tug": (50, 130), "elements": (40, 110),
+         "typist": (60, 180)}  # seconds, at the normal level
 
 
 class Mischief:
@@ -52,9 +55,11 @@ class Mischief:
     def typed(self, caret):
         self.caret = caret
         self.keys = [k for k in self.keys if self.clock - k < 3] + [self.clock]
+        self.pressed()
 
     def ed_typed(self):
         self.ed_keys = [k for k in self.ed_keys if self.clock - k < 3] + [self.clock]
+        self.pressed()
 
     def ate(self):
         self.emit("heart")
@@ -80,6 +85,37 @@ class Mischief:
         return c
 
     # --- choosing --------------------------------------------------------------
+    def busy_typing(self, secs):
+        """Something was typed in the last so many seconds."""
+        return self.clock - self.press_at < secs
+
+    def _watch_typist(self):
+        """Now and then it sits down beside the text and types along."""
+        busy = self._typing_now() or len(self.ed_keys) >= 6 and self.clock - self.ed_keys[-1] < 1.5
+        if (not busy or not self.may["typist"] or self.pause["typist"] or self.shooed or self.portals or self.w.busy()
+                or self.state in ("petted", "happy", "stalk")):
+            return False
+        seat = self._typist_seat()
+        if not seat:
+            return False
+        self._go(("typist", *seat), quick=True)
+        return True
+
+    def _typist_seat(self):
+        """At the side of the window that is typed in, level with the text but not on it."""
+        win = next((w for w in self.w.windows if w["active"] and w["kind"] == "win"), None)
+        if not win:
+            return None
+        x, y, w, h = win["g"]
+        s = self.w.screen_at(x + w / 2, y + h / 2)
+        caret = self.caret if self._typing_now() else None
+        level = min(y + h - 6, caret[1] + caret[2] + 24) if caret else y + h * 0.75
+        text = caret[0] if caret else x + w * 0.4
+        right, left = x + w, x
+        spots = [right + 32 if right + 64 < s[0] + s[2] else right - 44, left - 32 if left - 64 > s[0] else left + 44]
+        spot = spots[0] if abs(spots[0] - text) > 130 else spots[1]
+        return win["id"], spot - x, level - y, text - x
+
     def _typing_now(self):
         return len(self.keys) >= 6 and self.clock - self.keys[-1] < 1.5
 
@@ -94,7 +130,7 @@ class Mischief:
 
     # --- in a web page (web.py) -----------------------------------------------------
     def _movie_time(self):
-        if (not self.web or self.movie_rest or self.state not in ("sit", "walk", "look", "dance") or self.portals
+        if (not self.web or self.movie_rest or self.state not in ("sit", "walk", "look", "loaf") or self.portals
                 or self.w.busy() or not self.w.video()):
             return False
         self._go(("movie",))
@@ -148,11 +184,11 @@ class Mischief:
             gx, gy, gw, gh = win["g"]
             x, y = gx + gw * random.uniform(0.3, 0.7), gy + gh * 0.4
         self.x, self.y = x, y
-        self.trip = dict(then=None, floor=y)
+        self.trip = dict(then=None, floor=y, out=(x, y - GATE), walk=True)
         self.enter("emerge")
         self.age, self.scale = -0.5, 0.0       # the portal opens first
         if self.magic:
-            self._open(x, y - 26)
+            self._open(*self.trip["out"])
 
     def _misbehave(self):
         ready = {k for k, left in self.pause.items() if not left and self.may[k]}
@@ -206,7 +242,7 @@ class Mischief:
             return self.enter("stretch", 2.6)
         self.wander = False
         if self.cursor_still > 60 and self.state != "stretch" and random.random() < 0.4:
-            return self.enter("sleep", 20)
+            return self._to_sleep(20)
         if self.may["roam"] and random.random() < 0.75 ** (1 / self.much("roam")):
             return self._go(self._spot())
         self._go(self._seat()) if self.may["roam"] else self.fall()
@@ -247,6 +283,15 @@ class Mischief:
         if kind == "seat":
             p = self.w.ledge(self.mission[1], self.mission[2])
             return p and (self.mission[2], p.y)
+        if kind == "prowl":                      # a leap away from the pointer
+            cx, cy = self.w.cursor
+            side = -1 if self.x < cx else 1
+            return cx + side * 130, cy + 60
+        if kind == "typist":
+            win = self.w.window(self.mission[1])
+            if not win or not win["active"]:
+                return None
+            return win["g"][0] + self.mission[2], win["g"][1] + self.mission[3]
         if kind == "type":
             if not self.caret or not self.keys or self.clock - self.keys[-1] > 3:
                 return None
@@ -282,7 +327,7 @@ class Mischief:
             self.block_rest = random.uniform(90, 240)
         elif self.mission[0] == "movie":
             self.movie_rest = random.uniform(120, 300)
-        elif self.mission[0] not in ("spot", "seat"):
+        elif self.mission[0] not in ("spot", "seat", "prowl"):
             key = {"paw": "elements"}.get(self.mission[0], self.mission[0])
             self.pause[key] = random.uniform(*PAUSE[key])
         if self.may["roam"]:
@@ -294,13 +339,15 @@ class Mischief:
         aim = self._aim()
         kind = self.mission[0]
         allowed = {"spot": self.may["roam"], "seat": self.may["roam"], "type": self.may["typing"] or self.may["eat"],
-                   "paw": self.may["elements"], "movie": self.web}.get(kind, self.may.get(kind))
+                   "paw": self.may["elements"], "movie": self.web, "prowl": self.hunt}.get(kind, self.may.get(kind))
         if not aim or not allowed or self.w.busy():
             return self._finish()
         if self.state == "roam":
             dx, dy = aim[0] - self.x, aim[1] - self.y
             d = math.hypot(dx, dy)
-            step = {"spot": 60 * self.pace, "seat": 60 * self.pace, "type": 300}.get(kind, 170) * dt
+            if kind == "prowl" and self._prey_distance() < 170:
+                return self._stalk_now() if self.cursor_still < 5 else self.enter("look", 3)
+            step = {"spot": 60 * self.pace, "seat": 60 * self.pace, "type": 300, "prowl": 150}.get(kind, 170) * dt
             if abs(dx) > 3:
                 self.facing = 1 if dx > 0 else -1
             if d > step:
@@ -320,6 +367,11 @@ class Mischief:
                 self.enter("block", random.uniform(8, 16) * self.much("typing") ** 0.5)
             elif kind == "movie":
                 self.enter("movie", random.uniform(180, 480))
+            elif kind == "prowl":
+                self._stalk_now() if self.cursor_still < 5 else self.enter("look", 3)
+            elif kind == "typist":
+                self.facing = 1 if self.mission[4] > self.mission[2] else -1
+                self.enter("typist", random.uniform(25, 60) * self.much("typist") ** 0.5)
             elif kind == "shrink":
                 self.enter("yank", 1.5)
             elif kind == "tug":
@@ -333,6 +385,10 @@ class Mischief:
             box = self.w.video()
             self.facing = 1 if box[0] + box[2] / 2 > self.x else -1
             if self.left <= 0:
+                self._finish()
+        elif self.state == "typist":
+            self.x, self.y = aim
+            if self.left <= 0 or not self.busy_typing(5):
                 self._finish()
         elif self.state == "yank":
             self.x, self.y = aim[0], aim[1] + 3 * abs(math.sin(self.age * 16))

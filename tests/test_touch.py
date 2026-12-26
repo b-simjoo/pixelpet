@@ -1,4 +1,4 @@
-"""Two fingers on the trackpad. Run: python3 test_touch.py"""
+"""Two fingers on the trackpad. Run: python3 tests/run.py touch"""
 import math
 import random
 
@@ -9,11 +9,11 @@ from world import World
 SCREEN = [[0, 0, 1920, 1080]]
 
 
-def scene(seed=1, kind="cat", tricks=True, x=600.0, wins=()):
+def scene(seed=1, tricks=True, x=600.0, wins=()):
     random.seed(seed)
     w = World()
     w.update({"w": list(wins), "s": SCREEN, "c": [600, 1050]})
-    b = Brain(w, x, 1000.0, kind)
+    b = Brain(w, x, 1000.0)
     b.magic = b.hunt = False
     b.likes = dict.fromkeys(OPTIONS, tricks)
     b.invite_rest = b.rest = 1e9
@@ -121,12 +121,11 @@ for kind in (YARN, FISH):
     w, b, run, log = resting(kind); flick(b, run, 9, -6)
     assert run(14, until=lambda: b.state in ("bring", "munch")), log
 w, b, run, log = resting(); b.ball.mouth = True; b.push_ball(9, 0, b.clock); b.let_ball(b.clock); assert not b.ball.held and not b.ball.vx
-# left alone: the others, no tricks, asleep in the house, in the air, in a quarrel, a cat at play
-for kind, tricks in (("dog", True), ("mouse", True), ("cat", False)):
-    w, b, run, log = scene(kind=kind, tricks=tricks and kind == "cat")
-    run(1, lambda t: (b.twist(4, b.clock), b.pinch(-.05, b.clock), b.hop_on())); assert not {"rolled", "curled", "perch"} & set(log), log
-    run(1, lambda t: b.rub(40, 0, b.clock)); assert b.state == "petted"
-for state in ("feud", "fall", "watch"):
+# left alone: no tricks, asleep in the house, in the air, a cat at play
+w, b, run, log = scene(tricks=False)
+run(1, lambda t: (b.twist(4, b.clock), b.pinch(-.05, b.clock), b.hop_on())); assert not {"rolled", "curled", "perch"} & set(log), log
+run(1, lambda t: b.rub(40, 0, b.clock)); assert b.state == "petted"
+for state in ("fall", "watch"):
     w, b, run, log = scene(); b.enter(state, 5)
     for i in range(20):
         b.twist(5, i / 60); b.pinch(-.1, i / 60 + 1)
@@ -136,7 +135,6 @@ w, b, run, log = scene(); b.house = (300, 900); b.go_home(); run(1, lambda t: b.
 for do, what in ((lambda b: b.hop_on(), "trill"), (lambda b: b.grab((600, 900)), "mew"), (lambda b: b._yawn(), "yawn"), (lambda b: b.enter("ruffled", 1), "hiss")):
     w, b, run, log = scene(); b.cry = None; b.said_at = -9; do(b); assert b.cry == what
     b.cry = None; b.enter("sit"); do(b); assert b.cry is None
-w, b, run, log = scene(kind="dog"); b.cry = None; b.poke(); assert b.cry is None
 from voice import VARIANTS, sound  # noqa: E402
 assert all(sound(n, i)[:4] == b"RIFF" for n, k in VARIANTS.items() for i in range(k))
 # the edge of a window holds

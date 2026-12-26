@@ -1,33 +1,54 @@
 # PixelPet
 
-گربه، سگ و موش پیکسلی کوچیک برای KDE Plasma (Wayland). نسخه‌ی مک در حال ساخته (`system/mac.py`، وضعیتش توی `CLAUDE.md`).
+A small pixel-art cat that lives on your desktop. It walks along the edges of your windows, jumps from one to the next,
+hunts the pointer, naps in its house, nods to your music, and leaves you in peace when you need to focus.
+
+| System | State |
+| --- | --- |
+| Linux, KDE Plasma 6 on Wayland | complete |
+| macOS | works, some parts still to be tried; see `CLAUDE.md` |
+| Windows | planned |
+
+## Run
 
 ```bash
 python3 pet.py
 ```
 
-نیازها: PyQt6، numpy، `parec` و `pactl`؛ برای المان‌های برنامه‌ها `python3-gi` و Atspi.
+Linux needs PyQt6, numpy, and `parec`, `pacat` and `pactl` for sound; `python3-gi` with Atspi lets the cat see buttons and typing.
+On a Mac: `python3 -m venv .venv && .venv/bin/pip install -r requirements.txt && .venv/bin/python pet.py`, or build the app with
+`build_mac.py`.
 
-- `bridge.js` داخل KWin اجرا می‌شه و جای پنجره‌ها و موس رو می‌فرسته؛ با خروج pet برداشته می‌شه.
-- `system/`: هر چیزی که به سیستم‌عامل بستگی داره؛ `linux.py` و `mac.py`.
-- `world.py` لبه‌ها و دیواره‌ها، `brain.py` رفتار، `sprites.py` گرافیک، `swing.py` فیزیک آویزون شدن، `beat.py` تشخیص ضرب، `elements.py` المان‌های برنامه‌ها.
-- صدا فقط از خروجی سیستم خونده می‌شه (نه میکروفون) و جایی ذخیره نمی‌شه.
-- خونه: از منو «خونه رو بده دستم»، بعد کلیک برای گذاشتن؛ از سقف یا دیوارش جابه‌جا می‌شه.
-- حیوون‌ها: گربه، سگ و موش؛ توی پنل روشن و خاموش می‌شن. دعواها `feud.py` (سگ با گربه؛ گربه دنبال موش که همیشه در می‌ره و ۲ تا ۵ دقیقه قایم می‌شه؛ گاهی موش به سگ پناه می‌بره؛ موش رو که دستی ببری پیش گربه همون لحظه شکار شروع می‌شه)، ابر گرد و خاک `cloud.py`. امتحان: `gdbus call --session -d io.github.pixelpet -o /pet -m io.github.pixelpet.quarrel`
-- بازی‌ها: `play.py` (رفتار) و `ball.py` (پنجره‌ی توپ). توپ و ماهی از منو؛ دوبار کلیک = پشتک، کلیک زیاد = قهر، چرخوندن موس دورش = گیج شدن؛ استقبال بعد از حدود ۵ دقیقه نبودن. امتحان: `gdbus call --session -d io.github.pixelpet -o /pet -m io.github.pixelpet.toss ball 700 -- -600`
-- پنل تنظیمات: کلیک روی آیکون گربه یا «تنظیمات…» (`panel.py`، رنگ‌ها `customize.py`). میزان هر شیطنت ۱ تا ۵ه و ضریب‌هاش `AMOUNTS` توی `mischief.py`.
-- اسکرول روی گربه یعنی نوازش؛ با درگ از پشت گردن بلند می‌شه.
-- روی مک موقع ناز خرخر می‌کنه و گاهی میو می‌گه؛ بلندی و خاموش کردنش توی تب «صدا»ست.
-- روی تاچ‌پد مک، با دو انگشت روی گربه: آروم در جهت مو یعنی ناز، تند یا برعکس یعنی مو سیخ شدن، تند چپ و راست یعنی قلقلک،
-  چرخوندن یعنی قل خوردن و گیج شدن، جمع کردن انگشت‌ها یعنی خواب، باز کردنشون یعنی خمیازه، دو ضربه یعنی بپر روی موس.
-  توپ رو هم می‌شه دو انگشتی هل داد. به‌جز ناز ساده، بقیه با گزینه‌ی «با کلیک و موس من شیرین‌کاری کنه» روشن می‌شن.
-- پورتال: `portal.py`. موج و شکست نور با `ripple/ripple.qml` داخل KWin ساخته می‌شه: یه پنجره‌ی کوچیک که تصویر زنده‌ی زیرش رو خم می‌کنه و به پنجره‌های دیگه دست نمی‌زنه. فیلم‌های جابه‌جایی رو `ripple/make.py` می‌سازه.
-- شیطنت‌ها (پیش‌فرض خاموش): `mischief.py`. تشخیص تایپ و المان‌ها از `elements.py` و سرویس دسترس‌پذیری؛ رمزها و ترمینال نادیده گرفته می‌شن.
-- `xshape.py`: ناحیه‌ی کلیک‌پذیر دور گربه.
-- پورتال از خط فرمان: `gdbus call --session -d io.github.pixelpet -o /pet -m io.github.pixelpet.portal`
-- VS Code: افزونه توی `vscode/`ه. نصب: `code --install-extension vscode/pixelpet.vsix`؛ ساخت دوباره: `python3 vscode/build.py`. با سوکت محلی `$XDG_RUNTIME_DIR/pixelpet.sock` به گربه وصل می‌شه و فقط «یکی داره تایپ می‌کنه» و کلمه‌ی خورده‌شده رو می‌فرسته.
-- فایرفاکس: `firefox/`. اول `python3 firefox/install.py` (اجازه می‌ده فایرفاکس `host.py` رو اجرا کنه؛ `--remove` برش می‌داره)، بعد توی `about:debugging#/runtime/this-firefox` گزینه‌ی Load Temporary Add-on و انتخاب `firefox/manifest.json`. از صفحه فقط جای کادرها و «یه ویدیو داره پخش می‌شه» میاد بیرون؛ صفحه‌ی رمزدار، پرداخت و پنجره‌ی خصوصی نادیده گرفته می‌شن. دکمه‌ی گربه توی نوار ابزار هر سایت رو خاموش و روشن می‌کنه. سمت گربه: `web.py`.
-- شلوغ‌کاری: `clutter.py` (رفتار)، `toys.py` (تصویر وسایل)، `idle.py` (۲ دقیقه بدون موس و کیبورد = کاربر نیست). امتحان: `gdbus call --session -d io.github.pixelpet -o /pet -m io.github.pixelpet.mess 12` و برای جمع کردن `0`.
-- تنظیمات: `~/.config/pixelpet.json`
-- `PIXELPET_SINK=<name>`: گوش دادن به یه خروجی مشخص.
-- تست: `python3 test_brain.py`، `python3 test_play.py`، `python3 test_web.py`، `python3 test_swing.py` و `python3 test_beat.py`
+Starting it a second time opens the settings. They are also in the menu: right-click the cat or its tray icon.
+
+## With the cat
+
+- **Pet** it with the wheel over it; it purrs, and in the end shows its belly. It enjoys that in its sleep, too.
+- **Pick it up** by dragging. Drop it on its house and it stays in for a while.
+- **Tease** it by waving the pointer nearby: it creeps up, pounces and hangs on. A click or a good shake makes it let go.
+- **Click** twice for a somersault. Too many clicks, and it is offended.
+- **Throw** the ball or a fish from its menu.
+
+## Focus
+
+Start it from the menu. The cat goes home and sleeps, and what you chose in the settings stops. When time is up it comes to you and
+meows; click it, pet it or walk away, and the break begins. Put the cat back into its house to start the next round. The timer is
+optional, and so is nearly everything else about it.
+
+## Extensions
+
+- **VS Code** (`vscode/`): the cat comes into the editor. `python3 vscode/build.py`, then
+  `code --install-extension vscode/pixelpet.vsix`.
+- **Firefox** (`firefox/`): the cat walks on web pages. `python3 firefox/install.py`, then load `firefox/manifest.json` in
+  `about:debugging`. `python3 firefox/build.py` packs it for signing.
+
+## Privacy
+
+Everything stays on your computer. Music is listened to only for its beat, from what the computer plays, never the microphone. For
+typing, only that something was typed and where the caret is; the text is read only when the cat may eat a word, which is off by
+default. Password fields and terminals are left out. Web pages tell where their boxes are, never addresses, titles or text.
+
+## Code
+
+`pet.py` is the program, `brain.py` with its mixins the behaviour, `system/` everything that depends on the desktop. More in
+`CLAUDE.md`. Tests: `python3 tests/run.py`. Settings are kept in `~/.config/pixelpet.json`.
