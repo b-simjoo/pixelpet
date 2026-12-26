@@ -368,10 +368,12 @@ p.end()
 stub = Path(home, "stub"); stub.mkdir()        # mac_app/main.py: which half runs, and what it does not pass on
 Path(stub, "pet.py").write_text("import os\ndef main(): print('pet', os.environ.get('QT_PLUGIN_PATH'))\n")
 Path(stub, "mac_hands.py").write_text("class Hands:\n    def run(self): print('hands')\n")
+import shutil  # noqa: E402
+Path(stub, "firefox").mkdir(); Path(stub, "firefox/host.py").write_text("def main(): print('host')\n"); shutil.copy(mac.PET.parent / "browsers.py", stub)
 def entry(*args):
     return subprocess.run([sys.executable, str(mac.PET.parent / "mac_app/main.py"), *args], capture_output=True, text=True,
                           env={**os.environ, "PYTHONPATH": str(stub), "QT_PLUGIN_PATH": "/evil"}).stdout.strip()
 assert (entry(), entry("--hands")) == ("pet None", "hands")
-import shutil  # noqa: E402
+assert entry("chrome-extension://abc/") == entry("x.json", "pixelpet@pixelpet.local") == "host"        # a browser starts it
 shutil.rmtree(home)
 print("ok")

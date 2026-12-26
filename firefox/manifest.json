@@ -1,21 +1,23 @@
 {
   "manifest_version": 2,
   "name": "PixelPet",
-  "version": "0.1.1",
-  "description": "The pixel cat walks on web pages. Tells only the cat on this computer, and only where boxes are.",
+  "version": "1.0.1",
+  "description": "A small pixel-art cat walks on your web pages. For the free PixelPet program, which must be installed on this computer.",
+  "author": "Behnam Simjoo",
+  "homepage_url": "https://github.com/b-simjoo/pixelpet",
   "browser_specific_settings": {
     "gecko": {
       "id": "pixelpet@pixelpet.local",
-      "strict_min_version": "128.0",
-      "data_collection_permissions": { "required": ["none"] }
+      "strict_min_version": "140.0",
+      "data_collection_permissions": { "required": ["websiteContent", "websiteActivity"] }
     }
   },
   "incognito": "not_allowed",
-  "permissions": ["nativeMessaging", "storage", "<all_urls>"],
+  "permissions": ["nativeMessaging", "storage", "activeTab"],
   "background": { "scripts": ["background.js"] },
   "content_scripts": [
     { "matches": ["http://*/*", "https://*/*"], "js": ["page.js"], "run_at": "document_idle" }
   ],
-  "browser_action": { "default_title": "PixelPet", "default_icon": "icon.png" },
-  "icons": { "48": "icon.png" }
+  "browser_action": { "default_title": "PixelPet", "default_icon": { "16": "icon-16.png", "32": "icon-32.png", "48": "icon-48.png" } },
+  "icons": { "16": "icon-16.png", "32": "icon-32.png", "48": "icon-48.png", "128": "icon-128.png" }
 }

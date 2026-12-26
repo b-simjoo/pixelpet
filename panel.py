@@ -47,7 +47,7 @@ PRANKS = [
 ]
 WORLD = [
     ("magic", "Portals", "Travels through portals that bend the picture around them.", (90, 240)),
-    ("web", "Live in web pages", "Walks on pictures and headings and watches videos with you. Needs the Firefox extension.", None),
+    ("web", "Live in web pages", "Walks on pictures and headings and watches videos with you. Needs the extension for Firefox or Chrome.", None),
     ("music", "Nod to music", "Puts on headphones and nods to the beat of whatever plays.", None),
 ]
 SOUNDS = [

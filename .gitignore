@@ -4,7 +4,9 @@ __pycache__/
 /build/
 /dist/
 /firefox/dist/
+/chrome/dist/
 /vscode/*.vsix
+/vscode/LICENSE.txt
 *.log
 .claude/settings.local.json
 /firefox/windows/

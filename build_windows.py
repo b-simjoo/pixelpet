@@ -2,7 +2,7 @@
 """Makes dist/PixelPet with PixelPet.exe in it. Run on Windows: .venv\\Scripts\\pip install pyinstaller, then .venv\\Scripts\\python build_windows.py
 
 The folder can be put anywhere and needs no Python. "--installer" also makes dist/PixelPet-VERSION-setup.exe from it, with Inno Setup 6
-(jrsoftware.org) and build_windows.iss; only that one tells Firefox where its helper is.
+(jrsoftware.org) and build_windows.iss; it also tells the browsers where their helper is.
 """
 import json
 import os
@@ -13,11 +13,12 @@ import sys
 import tempfile
 from pathlib import Path
 
+import browsers
 from build_mac import HERE, NAME, VERSION, tiles
 
 OTHERS = ("system.linux", "system.linux_sound", "system.mac", "system.mac_sound", "system.mac_hands", "PyQt6.QtDBus", "gi", "idle",
           "elements", "tkinter")
-HELPER = "PixelPetFirefox"
+HELPER = "PixelPetBrowser"
 
 
 def icon(folder):
@@ -56,12 +57,11 @@ def freeze(tmp, name, script, *how):
 
 
 def helper(tmp, folder):
-    """Firefox starts a program with a console, so it is one of its own; the Python inside is the same."""
+    """Browsers start a program with a console, so it is one of its own; the Python inside is the same."""
     freeze(tmp, HELPER, HERE / "firefox" / "host.py", "--console", "--distpath", tmp)
     shutil.copytree(Path(tmp, HELPER), folder, dirs_exist_ok=True)
-    (folder / "firefox.json").write_text(json.dumps({
-        "name": "io.github.pixelpet", "description": NAME, "path": f"{HELPER}.exe", "type": "stdio",
-        "allowed_extensions": ["pixelpet@pixelpet.local"]}, indent=2))
+    for kind in browsers.KEYS:
+        (folder / f"{kind}.json").write_text(json.dumps(browsers.entry(kind, f"{HELPER}.exe"), indent=2))
 
 
 def installer(tmp):

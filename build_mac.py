@@ -57,7 +57,7 @@ def main():
     with tempfile.TemporaryDirectory() as tmp:
         subprocess.run([sys.executable, "-m", "PyInstaller", "--noconfirm", "--clean", "--windowed", "--name", NAME,
                         "--osx-bundle-identifier", IDENT, "--icon", icon(tmp), "--workpath", tmp, "--specpath", tmp,
-                        "--distpath", HERE / "dist", "--paths", HERE, "--paths", HERE / "system",
+                        "--distpath", HERE / "dist", "--paths", HERE, "--paths", HERE / "system", "--paths", HERE / "firefox",
                         "--hidden-import", "mac_hands", "--hidden-import", "pet",
                         *(f"--exclude-module={m}" for m in ("system.linux", "system.windows", "system.win32", "system.windows_sound", "gi", "PyQt6.QtDBus", "idle", "elements", "tkinter")),
                         HERE / "mac_app" / "main.py"], check=True, env={k: v for k, v in os.environ.items() if k != "QT_QPA_PLATFORM"})

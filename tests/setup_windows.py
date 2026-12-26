@@ -14,7 +14,8 @@ APP = Path(os.environ["LOCALAPPDATA"], "Programs", "PixelPet")
 CAT = APP / "PixelPet.exe"
 MENU = Path(os.environ["APPDATA"], "Microsoft/Windows/Start Menu/Programs/PixelPet.lnk")
 RUN = r"Software\Microsoft\Windows\CurrentVersion\Run"
-FIREFOX = r"Software\Mozilla\NativeMessagingHosts\io.github.pixelpet"
+KEYS = {"firefox": r"Software\Mozilla\NativeMessagingHosts\io.github.pixelpet",
+        "chrome": r"Software\Google\Chrome\NativeMessagingHosts\io.github.pixelpet"}
 
 
 def value(key, name):
@@ -32,9 +33,9 @@ def install():
 assert not APP.exists(), "installed already"
 install()
 assert CAT.exists() and MENU.exists() and value(RUN, "PixelPet") is None
-entry = value(FIREFOX, "")
-assert Path(entry) == APP / "firefox.json", entry
-subprocess.run([sys.executable, HERE / "smoke.py", CAT, entry], check=True, timeout=200)
+entries = [value(key, "") for key in KEYS.values()]
+assert [Path(e) for e in entries] == [APP / f"{kind}.json" for kind in KEYS], entries
+subprocess.run([sys.executable, HERE / "smoke.py", CAT, *entries], check=True, timeout=200)
 
 cat = subprocess.Popen([CAT])                 # an update while it runs
 end = time.monotonic() + 60
@@ -51,5 +52,5 @@ end = time.monotonic() + 60                   # it goes on in a copy of itself
 while APP.exists() and time.monotonic() < end:
     time.sleep(1)
 assert not APP.exists(), [str(p) for p in APP.rglob("*")][:20]
-assert not MENU.exists() and value(RUN, "PixelPet") is None and value(FIREFOX, "") is None
+assert not MENU.exists() and value(RUN, "PixelPet") is None and not any(value(key, "") for key in KEYS.values())
 print("ok")

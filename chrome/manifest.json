@@ -1,0 +1,45 @@
+{
+  "manifest_version": 3,
+  "name": "PixelPet",
+  "version": "1.0.1",
+  "description": "A small pixel-art cat walks on your web pages. For the free PixelPet program, which must be installed on this computer.",
+  "homepage_url": "https://github.com/b-simjoo/pixelpet",
+  "minimum_chrome_version": "120",
+  "incognito": "not_allowed",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA0R32RdEFzNC2XOG7ChFjjA8djJ+GqHVrFvwaYmVI1kCQiWQUCVp+2z/gVA8joX6tanaOvDXHpKmV8xcvNhrcHwgZsfERCDMfDZal0YvhlWLhDdz0FovKN0dbdesm1VHMHJvU6GS/SNg9Tazgj3DV0X167M8OHBAuY2j0EEko7Yj64aDGACWrtOJNW4mX5CN53Wuz13HfulWIcLffY9tOvV8IsoGqKbbpnMxmopBH8uivkCYJdb/Updd4qfZ+/jlN6e/cD0pWTb1AQ1wkQFplPEwNN0IHnU3u964s/oJk5gkktXdNOijdrg4SVLosZimzMTEEv54PKRuohLvlLVT+ewIDAQAB",
+  "permissions": [
+    "nativeMessaging",
+    "storage",
+    "alarms",
+    "activeTab"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "http://*/*",
+        "https://*/*"
+      ],
+      "js": [
+        "page.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ],
+  "action": {
+    "default_title": "PixelPet",
+    "default_icon": {
+      "16": "icon-16.png",
+      "32": "icon-32.png",
+      "48": "icon-48.png"
+    }
+  },
+  "icons": {
+    "16": "icon-16.png",
+    "32": "icon-32.png",
+    "48": "icon-48.png",
+    "128": "icon-128.png"
+  }
+}

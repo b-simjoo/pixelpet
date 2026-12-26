@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Started by Firefox for the PixelPet extension: passes messages between Firefox (length, then JSON) and
+"""Started by the browser for the PixelPet extension: passes messages between the browser (length, then JSON) and
 the pet's local socket (one JSON per line). Ends when either side does."""
 import json
 import os

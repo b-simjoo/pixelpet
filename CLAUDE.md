@@ -16,12 +16,14 @@ A small pixel-art cat that lives on the user's windows. Runs on KDE Plasma
 - `system/`: everything that depends on the desktop. `__init__.py` lists the interface; `linux.py`, `mac.py`, `windows.py`, and
   `controls.py` (what both can be asked from outside). Nothing outside `system/` may import D-Bus, gi, X11, PyObjC or win32.
 - `beat.py` (tempo tracking is portable, its `Listener` uses parec), `elements.py`, `idle.py`, `xshape.py`, `bridge.js`, `ripple/` serve Linux.
-- `firefox/`: extension, `host.py` (started by Firefox, joins it to the pet) and `install.py`; `web.py` is the pet's end. Only shapes and
-  "a video plays" leave the page: never addresses, titles or text.
-  A change in `firefox/*.js` needs a new signature from Mozilla, so prefer to fix things in `web.py`.
+- `firefox/`: the extension for Firefox and Chrome (`background.js`, `page.js` serve both; `chrome/` has only what differs: manifest, the page that asks), `host.py`
+  (started by the browser, joins it to the pet); `web.py` is the pet's end. Only shapes and "a video plays" leave the page: never addresses, titles or text.
+  A change there needs a review by both stores, so prefer to fix things in `web.py`. If it tells more, `PRIVACY.md`, `chrome/welcome.html` and the stores must say so.
+- `browsers.py` writes the files by which browsers find `host.py`, when the pet starts. `CHROME_IDS`: Chrome lets only these in; the store gives its own ID.
+- `docs/store/README.md`: texts, pictures and steps for the three stores. Stores take a version number only once.
 - `docs/banner.py` draws the README's banner, `docs/scenes.py [name ...]` films what the pet can do: the real brain and drawing on a made-up desktop
   (both need Pillow). Run them again when the cat looks or acts differently.
-- `vscode/`: the extension; it finds the pet at `$XDG_RUNTIME_DIR/pixelpet.sock` or `/tmp/pixelpet.sock`.
+- `vscode/`: the extension; `build.py` packs it without Node, releases use Microsoft's `vsce`. It finds the pet at `$XDG_RUNTIME_DIR/pixelpet.sock` or `/tmp/pixelpet.sock`.
 
 ## Settings
 A setting is a key in `DEFAULTS` (`pet.py`), a row in `panel.py`, and a line in `Pet.apply`. How often or how much: `levels`, 1 to 5,
@@ -43,12 +45,13 @@ Only what the user does (dropping, throwing, a hunt or game that ends in the air
 `python3 tests/run.py [name ...]` runs `tests/test_*.py`, each a plain script, several at a time. `test_mac.py` and `test_hands.py` use stand-ins for Apple's frameworks and prove nothing about macOS.
 
 `.github/workflows/build.yml` runs them on Linux, builds everything for all systems, installs and starts it (`tests/smoke.py`, `tests/install.sh` in
-containers, `tests/setup_windows.py`), and makes a release from a tag `v*`, which must be `VERSION` in `build_mac.py`; its text is `.github/release.md`.
+containers, `tests/setup_windows.py`), and makes a release from a tag `v*`, which must be `VERSION` in `build_mac.py`; its text is
+`.github/release.md` (write what is new there first). The file for macOS comes after the release, when GitHub has a Mac free.
 
 ## Packages
 `build_linux.py`: `.deb`, `.rpm`, Arch (the program as it is, with the distribution's Python) and, in an old container, the AppImage (PyInstaller; there
 `FROZEN` in `system/linux.py`: `elements.py` runs with the system's `python3`). A new file of the program must be in `stage()` and, if it is not Python, in `appimage()`.
-`build_windows.py --installer`: `dist/PixelPet`, with `PixelPetFirefox.exe` as Firefox's helper, and the installer from `build_windows.iss`, which asks a running
+`build_windows.py --installer`: `dist/PixelPet`, with `PixelPetBrowser.exe` as the browsers' helper (elsewhere the frozen pet is it itself: `browsers.called`), and the installer from `build_windows.iss`, which asks a running
 cat to go (`--tell quit`) and takes the autostart entry away again.
 Talk to a running pet on Linux: `python3 pet.py --tell status`, as on the other systems.
 

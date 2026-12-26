@@ -8,6 +8,7 @@ const path = require("path");
 const SOCKET = process.platform === "win32" ? `\\\\.\\pipe\\pixelpet-${process.env.USERNAME || ""}`
     : path.join(process.env.XDG_RUNTIME_DIR || "/tmp", "pixelpet.sock");
 const SECRET = /(^|[\\/])\.env|\.(pem|key|crt|p12|kdbx)$|secret|credential|password/i;
+const HOME = "https://github.com/b-simjoo/pixelpet#install";
 const CAT = 52, GATE = 88;   // picture sizes in pixels, see EditorLink in pet.py
 
 let socket = null, retry = null, buffer = "", lastSent = 0;
@@ -197,6 +198,7 @@ function activate(context) {
     context.subscriptions.push(
         status,
         vscode.commands.registerCommand("pixelpet.shoo", () => { if (here()) send({ shoo: true }); }),
+        vscode.commands.registerCommand("pixelpet.get", () => vscode.env.openExternal(vscode.Uri.parse(HOME))),
         vscode.workspace.onDidChangeTextDocument(changed),
         vscode.window.onDidChangeTextEditorSelection((e) => {
             if (e.textEditor === editor && !script && frames) draw(frames[pose][0]);

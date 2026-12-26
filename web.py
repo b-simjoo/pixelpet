@@ -1,4 +1,4 @@
-"""The pet's end of the Firefox extension in firefox/. Firefox talks to firefox/host.py, which connects here.
+"""The pet's end of the browser extension in firefox/ and chrome/. The browser talks to firefox/host.py, which connects here.
 
 A page only ever tells where its pictures, headings and controls are and whether a video plays: no
 address, no title, no text.
@@ -13,7 +13,7 @@ from PyQt6.QtNetwork import QLocalServer
 from system import place
 
 PATH = place("pixelpet-web")
-BROWSERS = re.compile(r"firefox|librewolf|waterfox|floorp|zen\b", re.I)
+BROWSERS = re.compile(r"firefox|librewolf|waterfox|floorp|zen\b|chrom|msedge|microsoft.edge|brave|vivaldi", re.I)
 MOST = 80               # boxes
 
 
@@ -30,7 +30,7 @@ def numbers(row, n):
 def corner(view, outer, size):
     """Where the page starts inside the window as the desktop measures it: without the shadow Firefox counts in."""
     x, y, w, h = view
-    if x == 0 and y == 0:                     # Firefox was told not to say: the page fills the window down to its bottom
+    if x == 0 and y == 0:                     # Firefox was told not to say, Chrome does not know yet: the page fills the window down to its bottom
         return max(0, size[0] - w), max(0, size[1] - h)
     wide, high = outer[0] - size[0], outer[1] - size[1]
     if not (0 < wide < 160 and 0 < high < 160):
@@ -64,7 +64,7 @@ class WebLink(QObject):
     def start(self):
         QLocalServer.removeServer(PATH)
         if not self.server.listen(PATH):
-            print("No link to Firefox:", self.server.errorString(), file=sys.stderr)
+            print("No link to browsers:", self.server.errorString(), file=sys.stderr)
 
     def stop(self):
         for link in list(self.links):

@@ -7,7 +7,11 @@ for name in list(os.environ):          # these can make Qt load plugins from any
     if name.startswith(("QT_", "QML")):
         del os.environ[name]
 
-if sys.argv[1:2] == ["--hands"]:
+import browsers  # noqa: E402
+
+if browsers.called(sys.argv):
+    sys.exit(browsers.serve())
+elif sys.argv[1:2] == ["--hands"]:
     import mac_hands           # by its short name: the package around it would load Qt
     mac_hands.Hands().run()
 else:

@@ -16,10 +16,10 @@ import textwrap
 import time
 from pathlib import Path
 
+import browsers
 from build_mac import HERE, NAME, VERSION, tiles
 
 DIST = HERE / "dist"
-ID = "io.github.pixelpet"
 URL = "https://github.com/b-simjoo/pixelpet"
 WHO = "Behnam Simjoo <b-simjoo@users.noreply.github.com>"
 WHAT = "A small pixel-art cat that lives on your windows"
@@ -54,9 +54,8 @@ def stage(root, lib="lib"):
     for size, img in pictures().items():
         put(share / f"icons/hicolor/{size}x{size}/apps/pixelpet.png", img)
     put(share / "doc/pixelpet/copyright", (HERE / "LICENSE").read_bytes())
-    put(root / f"usr/{lib}/mozilla/native-messaging-hosts/{ID}.json", json.dumps({
-        "name": ID, "description": NAME, "path": "/usr/share/pixelpet/firefox/host.py", "type": "stdio",
-        "allowed_extensions": ["pixelpet@pixelpet.local"]}, indent=2).encode())
+    put(root / f"usr/{lib}/mozilla/native-messaging-hosts/{browsers.NAME}.json", json.dumps(
+        browsers.entry("firefox", "/usr/share/pixelpet/firefox/host.py"), indent=2).encode())       # for Chrome the pet does it itself
     for p in (root, *root.rglob("*")):
         if p.is_dir():
             p.chmod(0o755)                  # whatever the umask says
@@ -185,7 +184,7 @@ def appimage(tmp, runtime):
     data = [("bridge.js", "."), ("elements.py", "."), ("words.py", "."), ("ripple/*.qml", "ripple"), ("ripple/*.png", "ripple")]
     others = ("system.windows", "system.win32", "system.windows_sound", "system.mac", "system.mac_sound", "system.mac_hands", "gi", "tkinter")
     subprocess.run([sys.executable, "-m", "PyInstaller", "--noconfirm", "--clean", "--name", "pixelpet", "--workpath", tmp / "work",
-                    "--specpath", tmp, "--distpath", tmp, "--paths", HERE, *(f"--add-data={HERE / a}:{b}" for a, b in data),
+                    "--specpath", tmp, "--distpath", tmp, "--paths", HERE, "--paths", HERE / "firefox", *(f"--add-data={HERE / a}:{b}" for a, b in data),
                     *(f"--exclude-module={m}" for m in others), HERE / "pet.py"], check=True)
     root = tmp / "pixelpet"
     put(root / "pixelpet.desktop", DESKTOP.encode())

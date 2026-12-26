@@ -10,6 +10,11 @@ import sys
 import time
 from pathlib import Path
 
+import browsers
+
+if __name__ == "__main__" and browsers.called(sys.argv):       # the AppImage is its own helper
+    sys.exit(browsers.serve())
+
 import system
 
 system.prepare()
@@ -867,6 +872,11 @@ def main():
     pet = Pet()
     if not pet.begin():
         return 1
+    if pet.settings["web"]:
+        try:
+            browsers.register()
+        except OSError as e:
+            print("The browsers cannot find us:", e, file=sys.stderr)
     for name in ("SIGINT", "SIGTERM", "SIGHUP"):      # Windows has no SIGHUP
         if hasattr(signal, name):
             signal.signal(getattr(signal, name), lambda *_: app.quit())

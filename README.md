@@ -41,7 +41,7 @@ Nearly all of it can be switched off in the settings, and much of it has a slide
 </tr>
 <tr>
 <td width="50%" valign="top"><img src="docs/typing.gif" width="100%" alt="The cat sits beside a text window with a small keyboard and types along"><br><b>Types along</b> on a keyboard of its own while you write.</td>
-<td width="50%" valign="top"><img src="docs/web.gif" width="100%" alt="The cat jumps between boxes of a web page and then watches the video in it"><br><b>Walks on web pages,</b> and lies down in front of a video. In Firefox, with the extension below.</td>
+<td width="50%" valign="top"><img src="docs/web.gif" width="100%" alt="The cat jumps between boxes of a web page and then watches the video in it"><br><b>Walks on web pages,</b> and lies down in front of a video. In Firefox and Chrome, with the extension below.</td>
 </tr>
 <tr>
 <td width="50%" valign="top"><img src="docs/tug.gif" width="100%" alt="The cat pulls a window to the left, then back to the right"><br><b>Tugs at windows.</b> Off until you allow mischief in the settings.</td>
@@ -144,16 +144,26 @@ optional.
 
 ## Extensions
 
-- **VS Code** (`vscode/`): the cat comes into the editor. `python3 vscode/build.py`, then
-  `code --install-extension vscode/pixelpet.vsix`.
-- **Firefox** (`firefox/`): the cat walks on web pages. `python3 firefox/install.py`, then load `firefox/manifest.json` in
-  `about:debugging`. Installed from a package or with the Windows installer, the first step is done already. `python3 firefox/build.py` packs it for signing.
+Each [release](https://github.com/b-simjoo/pixelpet/releases/latest) has them. They only talk to the cat, so it must be running.
+
+- **VS Code**: the cat comes into the editor. `code --install-extension pixelpet-vscode-*.vsix`, or "Install from VSIX…" in the menu of the extensions.
+- **Chrome** (Chromium, Edge and Brave should work, too): the cat walks on web pages. It is not in the Chrome Web Store, so:
+  1. Unpack `pixelpet-chrome-*.zip` where the folder can stay: Chrome reads it from there at every start.
+  2. Open `chrome://extensions`, switch on "Developer mode" and choose the folder `pixelpet-chrome` with "Load unpacked".
+  3. The extension asks before it looks at a page: "Let the cat in". Reload pages that were open before.
+
+  Chrome does not update it by itself: for a new version replace the files in the folder and press the round arrow at PixelPet in `chrome://extensions`.
+- **Firefox**: the same. Until it is in Mozilla's store, load the `.xpi` in `about:debugging`; it stays until Firefox is closed.
+
+The cat tells the browsers it finds where its helper is; after installing another browser, start it again. To build the extensions:
+`python3 vscode/build.py`, `python3 firefox/build.py` and `python3 firefox/build.py chrome`. For the stores: `docs/store/README.md`.
 
 ## Privacy
 
 Everything stays on your computer. Music is listened to only for its beat, from what the computer plays, never the microphone. For
 typing, only that something was typed and where the caret is; the text is read only when the cat may eat a word, which is off by
-default. Password fields and terminals are left out. Web pages tell where their boxes are, never addresses, titles or text.
+default. Password fields and terminals are left out. Web pages tell where their boxes are, never addresses, titles or text. More in
+[PRIVACY.md](PRIVACY.md).
 
 ## Code
 

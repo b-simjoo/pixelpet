@@ -44,6 +44,7 @@ Name: "{autodesktop}\{#Name}"; Filename: "{app}\{#Name}.exe"; Tasks: desktop
 
 [Registry]
 Root: HKCU; Subkey: "Software\Mozilla\NativeMessagingHosts\io.github.pixelpet"; ValueType: string; ValueData: "{app}\firefox.json"; Flags: uninsdeletekey
+Root: HKCU; Subkey: "Software\Google\Chrome\NativeMessagingHosts\io.github.pixelpet"; ValueType: string; ValueData: "{app}\chrome.json"; Flags: uninsdeletekey
 ; "Start after login" is a switch in the settings of the cat; here it is only taken away again
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: none; ValueName: "{#Name}"; Flags: uninsdeletevalue
 

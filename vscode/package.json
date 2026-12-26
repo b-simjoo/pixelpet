@@ -1,18 +1,32 @@
 {
     "name": "pixelpet",
     "displayName": "PixelPet",
-    "description": "Lets the PixelPet desktop cat jump into your editor and sit on what you type.",
-    "version": "1.0.1",
+    "description": "A small pixel-art cat jumps into your editor and sits on what you type. Needs the free PixelPet program.",
+    "version": "1.1.0",
     "publisher": "pixelpet",
+    "author": { "name": "Behnam Simjoo" },
     "license": "MIT",
+    "icon": "icon.png",
+    "galleryBanner": { "color": "#cfe8f3", "theme": "light" },
+    "pricing": "Free",
+    "homepage": "https://github.com/b-simjoo/pixelpet#readme",
+    "repository": { "type": "git", "url": "https://github.com/b-simjoo/pixelpet.git", "directory": "vscode" },
+    "bugs": { "url": "https://github.com/b-simjoo/pixelpet/issues" },
+    "qna": false,
+    "keywords": ["pet", "cat", "pixel art", "desktop pet", "fun", "animation", "cute"],
     "engines": { "vscode": "^1.75.0" },
     "categories": ["Other"],
     "extensionKind": ["ui"],
+    "capabilities": {
+        "untrustedWorkspaces": { "supported": true },
+        "virtualWorkspaces": true
+    },
     "activationEvents": ["onStartupFinished"],
     "main": "./extension.js",
     "contributes": {
         "commands": [
-            { "command": "pixelpet.shoo", "title": "PixelPet: Chase the cat out of the editor" }
+            { "command": "pixelpet.shoo", "title": "Chase the cat out of the editor", "category": "PixelPet" },
+            { "command": "pixelpet.get", "title": "Get the PixelPet program", "category": "PixelPet" }
         ],
         "configuration": {
             "title": "PixelPet",
@@ -25,7 +39,7 @@
                 "pixelpet.eatWords": {
                     "type": "boolean",
                     "default": true,
-                    "description": "If the cat may eat words, let it do so here, too. Undo brings the word back."
+                    "description": "If the cat may eat words, let it do so here, too. It is off in the cat's own settings until you allow it there. Undo brings the word back."
                 }
             }
         }

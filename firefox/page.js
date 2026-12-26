@@ -1,11 +1,13 @@
 // Runs in every page: says where there is something to sit on. Never reads or sends text, titles or addresses.
 "use strict";
+const B = globalThis.browser ?? globalThis.chrome;
 const THINGS = "img, picture, video, canvas, h1, h2, h3, button, input, select, textarea, nav, aside, table, pre, " +
     "blockquote, figure, [role=button], [role=article]";
 const PRIVATE = "input[type=password], input[autocomplete^=cc-], input[autocomplete=one-time-code]";
 const MOST = 60, OFTEN = 40, SELDOM = 1000;      // milliseconds
 const ids = new WeakMap();
-let next = 1, things = [], looked = -1e9, last = "", sent = 0, waiting = null, timer = null, port = null;
+let zoom = 1, corner = [0, 0];                    // Chrome does not say where the page is in its window: the pointer does
+let next = 1, things = [], looked = -1e9, last = "", sent = 0, waiting = null, timer = null, port = null, asked = false;
 
 function number(el) {
     if (!ids.has(el)) ids.set(el, next++);
@@ -50,10 +52,10 @@ function boxes() {
 
 function look() {
     waiting = null;
-    if (!port || document.hidden) return;
+    if (!port || !asked || document.hidden) return;
     const m = secret() ? { gone: true } : {
-        // the page's corner inside the browser window, in the page's own pixels
-        view: [mozInnerScreenX - screenX, mozInnerScreenY - screenY, innerWidth, innerHeight],
+        // the page's corner inside the browser window: in the page's own pixels, but for Chrome in those of the desktop
+        view: [...("mozInnerScreenX" in window ? [mozInnerScreenX - screenX, mozInnerScreenY - screenY] : corner), innerWidth, innerHeight],
         outer: [outerWidth, outerHeight], scroll: scrollY,
         boxes: boxes(), video: playing(),
     };
@@ -68,17 +70,32 @@ function soon() {
     if (waiting === null) waiting = setTimeout(look, Math.max(0, OFTEN - (performance.now() - sent)));
 }
 
+function pointed(e) {
+    const now = [e.screenX - screenX - e.clientX * zoom, e.screenY - screenY - e.clientY * zoom];
+    if (now.some((v, i) => Math.abs(v - corner[i]) > 2)) { corner = now.map((v) => Math.max(0, v)); soon(); }
+}
+
 function start() {
     if (port) return;
-    port = browser.runtime.connect({ name: "page" });
+    port = B.runtime.connect({ name: "page" });
     port.onMessage.addListener((m) => {
-        if (m.cmd === "again") { last = ""; look(); }
+        if (m.cmd !== "again") return;
+        if (!asked) timer = setInterval(look, SELDOM);       // nothing is looked at before it is wanted
+        asked = true;
+        zoom = m.zoom || 1;
+        last = "";
+        look();
     });
-    port.onDisconnect.addListener(() => { port = null; clearInterval(timer); });
-    timer = setInterval(look, SELDOM);
+    port.onDisconnect.addListener(() => { void B.runtime.lastError; port = null; asked = false; clearInterval(timer); });
+}
+
+function listen() {
     addEventListener("scroll", soon, { passive: true, capture: true });
     addEventListener("resize", soon, { passive: true });
     for (const what of ["play", "pause", "ended"]) document.addEventListener(what, soon, true);
     document.addEventListener("visibilitychange", soon);
+    if (!("mozInnerScreenX" in window)) addEventListener("pointermove", pointed, { passive: true, capture: true });
+    B.runtime.onMessage.addListener((m) => { if (m.cmd === "hello") start(); });
 }
+listen();
 start();

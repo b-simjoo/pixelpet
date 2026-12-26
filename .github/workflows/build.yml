@@ -60,10 +60,14 @@ jobs:
           dpkg-deb -x dist/*.deb root && desktop-file-validate root/usr/share/applications/pixelpet.desktop
           version=$(python -c "from build_mac import VERSION; print(VERSION)")
           git archive --prefix=pixelpet/ -o "dist/PixelPet-$version-source.tar.gz" HEAD . ':!docs' ':!.github'
-          python vscode/build.py
+          number() { python -c "import json, sys; print(json.load(open(sys.argv[1]))['version'])" "$1"; }
+          cp LICENSE vscode/LICENSE.txt         # Microsoft's own packer, for its store
+          (cd vscode && npx --yes @vscode/vsce@3 package --no-dependencies -o "../dist/pixelpet-vscode-$(number package.json).vsix")
           python firefox/build.py
-          cp vscode/pixelpet.vsix dist/
-          for f in firefox/dist/*.xpi; do cp "$f" "dist/$(basename "$f" .xpi)-unsigned.xpi"; done
+          cp firefox/dist/*.xpi "dist/pixelpet-firefox-$(number firefox/manifest.json)-unsigned.xpi"
+          python firefox/build.py chrome
+          # the folder that "Load unpacked" wants; its key gives it the ID that the cat knows
+          (cd chrome/dist && mv unpacked pixelpet-chrome && zip -qr "../../dist/pixelpet-chrome-$(number ../manifest.json).zip" pixelpet-chrome)
       - uses: actions/upload-artifact@v7
         with:
           name: linux-and-extensions
@@ -118,7 +122,8 @@ jobs:
           path: dist/*.AppImage
           if-no-files-found: error
 
-  # GitHub often has no Mac free and gives up after a quarter of an hour, so two kinds are asked; one is enough for a release
+  # GitHub often has no Mac free and gives up after a quarter of an hour, so two kinds are asked and one is enough. A release does not
+  # wait for them: "release-macos" adds the file. If no Mac came, "Re-run failed jobs" on the page of the run tries again and adds it then
   macos:
     needs: tests
     runs-on: ${{ matrix.system }}
@@ -157,7 +162,7 @@ jobs:
           cache: pip
       - run: pip install -r requirements.txt pyinstaller
       - run: python build_windows.py --installer
-      - run: python tests/smoke.py dist/PixelPet/PixelPet.exe dist/PixelPet/firefox.json
+      - run: python tests/smoke.py dist/PixelPet/PixelPet.exe dist/PixelPet/firefox.json dist/PixelPet/chrome.json
       - name: Install, start, install over the running one, remove
         run: python tests/setup_windows.py (Get-Item dist/*-setup.exe)
       - name: Pack
@@ -173,10 +178,8 @@ jobs:
           if-no-files-found: error
 
   release:
-    if: >-
-      !cancelled() && github.ref_type == 'tag' && needs.linux.result == 'success' && needs.install.result == 'success' &&
-      needs.appimage.result == 'success' && needs.windows.result == 'success' && needs.macos.result != 'failure'
-    needs: [linux, install, appimage, macos, windows]
+    if: github.ref_type == 'tag'
+    needs: [linux, install, appimage, windows]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -187,10 +190,33 @@ jobs:
           path: out
           merge-multiple: true
       - name: Is everything there?
-        run: ls out/*setup.exe out/*windows*.zip out/*macos*.zip out/*.deb out/*.rpm out/*.pkg.tar.zst out/*.AppImage out/*source.tar.gz out/*.vsix out/*.xpi
+        run: ls out/*setup.exe out/*windows*.zip out/*.deb out/*.rpm out/*.pkg.tar.zst out/*.AppImage out/*source.tar.gz out/*vscode*.vsix out/*chrome*.zip out/*.xpi
       - run: |
           sed "s/VERSION/${GITHUB_REF_NAME#v}/g" .github/release.md > notes.md
           (cd out && sha256sum * > SHA256SUMS && cat SHA256SUMS)
           gh release create "$GITHUB_REF_NAME" out/* --verify-tag --title "PixelPet ${GITHUB_REF_NAME#v}" --notes-file notes.md
         env:
           GH_TOKEN: ${{ github.token }}
+
+  release-macos:
+    if: ${{ !cancelled() && github.ref_type == 'tag' && needs.release.result == 'success' }}
+    needs: [release, macos]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: out
+          pattern: macos-*
+          merge-multiple: true
+      - run: |
+          file=$(ls out/*macos*.zip 2>/dev/null || true)
+          if [ -z "$file" ]; then echo "::warning::GitHub had no Mac free, so the release has no file for macOS yet"; exit 0; fi
+          cd out
+          gh release download "$GITHUB_REF_NAME" -p SHA256SUMS -O old
+          { grep -v macos old; sha256sum *macos*.zip; } > SHA256SUMS
+          gh release upload "$GITHUB_REF_NAME" *macos*.zip SHA256SUMS --clobber
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
