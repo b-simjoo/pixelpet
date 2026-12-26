@@ -68,25 +68,11 @@ function soon() {
     if (waiting === null) waiting = setTimeout(look, Math.max(0, OFTEN - (performance.now() - sent)));
 }
 
-function paw(x, y) {
-    const el = document.elementFromPoint(x, y);
-    if (!el || el === document.documentElement || el === document.body) return;
-    const r = el.getBoundingClientRect();
-    if (r.width > innerWidth * 0.8 && r.height > innerHeight * 0.5) return;      // not the whole page
-    const way = x < r.left + r.width / 2 ? 1 : -1;
-    const tilt = Math.min(9, 900 / Math.max(r.width, 60));
-    const turn = [0, tilt, -tilt * 0.6, tilt * 0.35, -tilt * 0.15, 0];
-    // an animation on top of the page: nothing in it is changed
-    el.animate(turn.map((d) => ({ transform: `translateX(${d * way * 0.6}px) rotate(${d * way}deg)` })),
-        { duration: 700, easing: "ease-out", composite: "add" });
-}
-
 function start() {
     if (port) return;
     port = browser.runtime.connect({ name: "page" });
     port.onMessage.addListener((m) => {
-        if (m.cmd === "paw") paw(m.x, m.y);
-        else if (m.cmd === "again") { last = ""; look(); }
+        if (m.cmd === "again") { last = ""; look(); }
     });
     port.onDisconnect.addListener(() => { port = null; clearInterval(timer); });
     timer = setInterval(look, SELDOM);

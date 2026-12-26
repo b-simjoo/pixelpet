@@ -131,7 +131,6 @@ class EditorLink(QObject):
             "sit": [cat("sit", 0), cat("sit", 1), cat("sit", 0, "closed"), cat("sit", 1, "-1,0")],
             "happy": [cat("sit", 0, "happy")],
             "chew": [cat("sit", 0, "happy", 0), cat("sit", 0, "happy", 1)],
-            "paw": [cat("paw", 0), cat("paw", 1)],
             "portal": [uri(portal.disc(portal.LIFE * t).copy(gate, gate, 44, 44).scaled(88, 88))
                        for t in (0.08, 0.14, 0.2, 0.35, 0.5, 0.65, 0.78, 0.86, 0.93)],
         }
@@ -392,7 +391,6 @@ class Pet(Figure):
         self.idle = system.Idle(self.brain.away_now)
         self.twin = Twin(self)
         self.portals = [portal.Portal(self.windowFlags()) for _ in range(2)]
-        self.knock = portal.Knock(self.windowFlags())
         self.bridge.fast = lambda: self.house.carrying or bool(self.brain.ball and self.brain.ball.held)
         self.bridge.focus = self.focus
         self.bridge.panel = self.open_panel
@@ -601,8 +599,6 @@ class Pet(Figure):
                     self.access.use(*need)
             if key == "clutter":
                 self.use_idle()
-            if key == "elements":
-                self.use_ripple()
         elif key == "purr":
             self.purrs = on
         elif key == "meow":
@@ -622,8 +618,8 @@ class Pet(Figure):
             self.idle.start()
 
     def use_ripple(self):
-        """Bends the picture around portals and under a knocking paw."""
-        if self.settings["magic"] or self.settings["elements"]:
+        """Bends the picture around portals."""
+        if self.settings["magic"]:
             system.load_ripple()
         else:
             system.unload_ripple()
@@ -709,7 +705,6 @@ class Pet(Figure):
             self.raise_()
             if self.twin.isVisible():
                 self.twin.raise_()
-        self.knock.tick(b.knock, b.clock)
         self.editor_link.flush()
         self.web_link.flush()
         if b.want_bite:

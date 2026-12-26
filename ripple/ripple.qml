@@ -1,4 +1,4 @@
-// Runs inside KWin as a declarative script. When the pet opens a portal (or knocks on something),
+// Runs inside KWin as a declarative script. When the pet opens a portal,
 // a small click-through window appears there and shows the live picture below it, bent.
 // The user's own windows are never touched: they keep drawing and taking input as usual.
 import QtQml
@@ -12,8 +12,7 @@ QtObject {
 
     // window size -> film; sizes and times must match portal.py and make.py
     readonly property var films: ({
-        178: { map: "portal.png", light: "light.png", frames: 51, life: 1700 },
-        122: { map: "knock.png", light: "", frames: 14, life: 450 }
+        178: { map: "portal.png", light: "light.png", frames: 51, life: 1700 }
     })
     property int next: 0
 

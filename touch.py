@@ -293,9 +293,7 @@ class Touch:
         if s == "tickled":
             return "roll" if self.age < 0.12 else "belly", "happy", int(self.clock * 14)
         if s == "ruffled":
-            if self.age < 0.8:
-                return "puff", "wide", int(self.clock * 12)
-            return "paw", "wide", int(0.9 < self.age < 1.15)
+            return "puff", "wide", int(self.clock * 12)
         if s == "rolled":
             return "ball", "wide", 0
         if s == "curled":

@@ -51,13 +51,13 @@ assert b.humming > .9; run(1); assert not b.humming
 for wide in (60, 150):
     w, b, run, log = scene()
     run(5, lambda t: b.rub(-wide * math.pi / 60 * math.cos(math.pi * t), 0, b.clock)); assert log == ["petted"], (wide, log)
-# against the fur, or in a rush: bristles, hits, and calms down
+# against the fur, or in a rush: bristles, and calms down
 for dx, dy in ((9, 0), (0, -9), (-60, 0)):
     w, b, run, log = scene()
     looks = []
     run(1.2, lambda t: b.rub(dx, dy, b.clock), until=lambda: b.state == "ruffled"); assert b.state == "ruffled", (dx, dy, log)
     run(1.7, lambda t: looks.append((b.look()["pose"], b.look()["frame"]))); assert b.state == "sit"
-    assert ("paw", 1) in looks and any(p == "puff" for p, _ in looks)
+    assert {p for p, _ in looks[:-10]} == {"puff"}, looks
 # quick left and right: tickled while it lasts
 w, b, run, log = scene()
 run(3, lambda t: b.rub(14 * math.copysign(1, math.sin(t * 2 * math.pi * 4)), 0, b.clock))

@@ -19,6 +19,7 @@ SPEEDS = ("Very slow", "Slow", "Normal", "Fast", "Very fast")
 DAILY = [
     ("roam", "Roam freely", "Walks anywhere on the screen, not only along the edges of windows.", ()),
     ("sleep", "Cat naps", "Dozes off now and then while you work. Without this it sleeps only when you are away.", ()),
+    ("elements", "Climb on buttons", "Walks and sits on the buttons and fields of the window you use.", None),
     ("groom", "Wash", "Licks a paw and washes behind its ears.", WASH),
     ("knead", "Knead the bed", "Treads softly with its paws before it lies down.", ()),
     ("zoom", "Sudden dashes", "Races up and down for no reason, then acts as if nothing had happened.", ZOOM),
@@ -41,7 +42,6 @@ PRANKS = [
     ("push", "Push windows", "Leans against the side of a window.", ()),
     ("tug", "Drag windows", "Pulls them about with its teeth.", PAUSE["tug"]),
     ("shrink", "Shrink maximised windows", "Hangs on the title bar until the window comes down.", PAUSE["shrink"]),
-    ("elements", "Paw at buttons", "Knocks buttons and fields about. Only the picture shakes.", PAUSE["elements"]),
     ("clutter", "Make a mess while you are away", "Carries toys in until the screen is full.", ()),
 ]
 WORLD = [
@@ -104,7 +104,7 @@ class Panel(QWidget):
         self.rows(page, PLAY)
         page = self.page("typing", "Typing", "Password fields and terminals are never looked at.", ("type", 1))
         self.rows(page, TYPING)
-        page = self.page("pranks", "Mischief", "Never while something fills the screen.", ("paw", 1))
+        page = self.page("pranks", "Mischief", "Never while something fills the screen.", ("hang", 0))
         self.rows(page, PRANKS)
         self.wish, allow = QLabel(), QPushButton("Allow…")
         self.wish.setWordWrap(True)

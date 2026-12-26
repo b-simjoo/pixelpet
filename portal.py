@@ -9,7 +9,6 @@ from system import adopt
 
 SIZE = 178          # window size and life must match ripple/
 LIFE = 1.7          # seconds
-KNOCK_SIZE, KNOCK_LIFE = 122, 0.45
 CELL = 2            # screen pixels per portal pixel
 RINGS = [QColor(c) for c in ("#1b0f3b", "#3b1d7a", "#6a35c9", "#a45cff", "#5ce1e6", "#e9d8ff")]
 
@@ -79,25 +78,3 @@ class Portal(QWidget):
         p = QPainter(self)
         p.setCompositionMode(QPainter.CompositionMode.CompositionMode_Source)
         p.drawImage(0, 0, self.frame)
-
-
-class Knock(QWidget):
-    """An empty window that tells ripple.qml where the cat hit something."""
-
-    def __init__(self, flags):
-        super().__init__(None, flags | Qt.WindowType.WindowTransparentForInput)
-        self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
-        self.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating)
-        self.setFixedSize(KNOCK_SIZE, KNOCK_SIZE)
-        adopt(self)
-        self.born = None
-
-    def tick(self, knock, now):
-        if knock and now - knock[2] < KNOCK_LIFE:
-            if knock[2] != self.born:
-                self.hide()
-                self.born = knock[2]
-                self.move(round(knock[0] - KNOCK_SIZE / 2), round(knock[1] - KNOCK_SIZE / 2))
-                self.show()
-        else:
-            self.hide()

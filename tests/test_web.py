@@ -100,8 +100,5 @@ link.heard(k, page([[7, 50, 20, 200, 60]])); b.step(1 / 30); assert b.state != "
 b.web = False; b.movie_rest = 0; link.heard(k, page([], video=film)); b.enter("sit", 5)
 for _ in range(60): b.step(1 / 30)
 assert b.state != "movie"
-# a blow is passed on once, and only inside the page
-b.web = True; b.knock = (400, 400, 1.0); link.flush(); link.flush(); assert k.out == [{"cmd": "paw", "x": 300, "y": 215}], k.out
-b.knock = (400, 120, 2.0); link.flush(); assert len(k.out) == 1       # the tabs
 os.rmdir(home)
 print("ok")

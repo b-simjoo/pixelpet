@@ -11,7 +11,7 @@ const CAT = 52, GATE = 88;   // picture sizes in pixels, see EditorLink in pet.p
 
 let socket = null, retry = null, buffer = "", lastSent = 0;
 let status, frames = null, editor = null, pose = "sit", tick = 0, timer = null;
-let shown = [], wobbling = null, busy = false, script = null;
+let shown = [], busy = false, script = null;
 const types = new Map();
 
 const settings = () => vscode.workspace.getConfiguration("pixelpet");
@@ -43,7 +43,6 @@ function command(m) {
     if (m.cmd === "enter") enter(m.frames);
     else if (m.cmd === "leave") leave();
     else if (m.cmd === "eat") eat();
-    else if (m.cmd === "paw") paw();
 }
 
 function showStatus() {
@@ -139,7 +138,6 @@ function gone() {
     for (const t of types.values()) t.dispose();
     types.clear();
     shown = [];
-    if (wobbling) wobbling();
     editor = null;
     showStatus();
 }
@@ -156,32 +154,6 @@ function prints(ed) {
 }
 
 // --- pranks ------------------------------------------------------------------------
-/** Knock a word near the caret askew for a moment. Only the picture moves, not the text. */
-function paw() {
-    if (!here() || script || wobbling) return;
-    const doc = editor.document, line = editor.selection.active.line, words = [];
-    for (let n = Math.max(0, line - 3); n <= Math.min(doc.lineCount - 1, line + 3); n++) {
-        for (const m of doc.lineAt(n).text.matchAll(/[\p{L}\p{N}_]{3,}/gu))
-            words.push(new vscode.Range(n, m.index, n, m.index + m[0].length));
-    }
-    if (!words.length) return;
-    const target = [words[Math.floor(Math.random() * words.length)]], ed = editor;
-    const kinds = [[9, 4], [-7, 6], [5, 3], [-3, 1]].map(([turn, drop]) =>
-        vscode.window.createTextEditorDecorationType({
-            textDecoration: `none; display:inline-block; transform:rotate(${turn}deg) translateY(${drop}px)`,
-        }));
-    strike("paw", 900);
-    let i = 0;
-    const step = () => {
-        if (i) ed.setDecorations(kinds[i - 1], []);
-        if (i === kinds.length) return wobbling();
-        ed.setDecorations(kinds[i++], target);
-    };
-    const clock = setInterval(step, 260);
-    wobbling = () => { clearInterval(clock); kinds.forEach((k) => k.dispose()); wobbling = null; };
-    step();
-}
-
 /** Delete the last finished word on the line. One undo brings it back. */
 async function eat() {
     if (!here() || script || !settings().get("eatWords") || SECRET.test(editor.document.fileName)) return;

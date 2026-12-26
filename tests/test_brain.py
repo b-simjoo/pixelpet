@@ -80,7 +80,7 @@ def life(seed):
         seen[b.state] += 1
         bites += b.want_bite
         b.want_bite = False
-        assert seed % 4 > 1 or b.mission and b.mission[0] == "prowl" or b.state not in ("roam", "yank", "tug", "block", "paw")
+        assert seed % 4 > 1 or b.mission and b.mission[0] == "prowl" or b.state not in ("roam", "yank", "tug", "block")
         if b.grounded:
             assert w.ledges and 0 <= b.x <= 1920 and 0 < b.y <= 1080, (seed, t, b.state, b.x, b.y)
         assert -400 < b.x < 2300 and -800 < b.y < 1200, (seed, t, b.state, b.x, b.y)
@@ -142,7 +142,7 @@ def stories():
             orders += b.ed_orders; b.ed_orders = []
             assert not b.portals or magic
         assert "away" in states and states[states.index("away") + 1:][:2] == ["emerge", "fall"], states
-        assert orders[0] == "enter" and orders[-1] == "leave" and {"eat", "paw"} <= set(orders), orders
+        assert orders[0] == "enter" and orders[-1] == "leave" and "eat" in orders, orders
     # at home: watch, nap, stretch, then out and about
     w = World(); w.update({"w": [], "s": [[0, 0, 1920, 1080]], "c": [5, 5]})
     b = Brain(w); b.land(w.ledges[0]); b.house = (600, 500); b.go_home()
@@ -173,7 +173,7 @@ if __name__ == "__main__":
             moods += m
     assert bites
     print(dict(seen), dict(moods))
-    missing = {"walk", "sit", "ready", "jump", "fall", "push", "sleep", "loaf", "groom", "zoom", "typist", "look", "stalk", "pounce", "hang", "petted", "drag", "home", "stretch", "cast", "emerge", "roam", "yank", "tug", "block", "paw"} - set(seen)
+    missing = {"walk", "sit", "ready", "jump", "fall", "push", "sleep", "loaf", "groom", "zoom", "typist", "look", "stalk", "pounce", "hang", "petted", "drag", "home", "stretch", "cast", "emerge", "roam", "yank", "tug", "block"} - set(seen)
     assert not missing, missing
     assert {"lounge", "nap", "happy"} <= set(moods)
     print("ok")

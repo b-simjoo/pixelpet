@@ -47,16 +47,6 @@ def portal(size=178, count=51):
     film("light.png", lights)
 
 
-def knock(size=122, count=14):
-    x, y = grid(size)
-    n = np.hypot(x, y) / (size / 2)
-    maps = []
-    for t in (np.arange(count) + 0.5) / count:
-        power = np.clip(1 - n * n, 0, 1) * (1 - t)
-        maps.append(push(-np.sin(t * 26) * 9 * power, -np.sin(t * 19) * 4 * power))
-    film("knock.png", maps)
-
-
 def mask(size=178):
     """Round, with a soft rim, so that the lens has no visible border."""
     v = np.arange(size) + 0.5 - size / 2
@@ -65,5 +55,4 @@ def mask(size=178):
 
 
 portal()
-knock()
 mask()

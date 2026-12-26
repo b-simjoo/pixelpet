@@ -1,7 +1,7 @@
 """The pet's end of the Firefox extension in firefox/. Firefox talks to firefox/host.py, which connects here.
 
 A page only ever tells where its pictures, headings and controls are and whether a video plays: no
-address, no title, no text. Told back is only where the cat hits something.
+address, no title, no text.
 """
 import json
 import os
@@ -58,7 +58,6 @@ class WebLink(QObject):
         self.current = None        # the browser whose page is known now
         self.bound = None          # (link, its number for the browser window) -> which window of the desktop
         self.page = self.size = None    # what it said, and how large its window was then
-        self.told = None           # the last blow passed on
         self.early = None          # (link, message) of a browser that is not known to be in front yet
 
     def start(self):
@@ -143,17 +142,9 @@ class WebLink(QObject):
         self.world.rebuild()
 
     def flush(self):
-        """Called all the time. A blow with the paw makes the thing in the page wobble."""
+        """Called all the time."""
         if self.early:
             self.heard(*self.early)
         win = self.world.web and self.world.window(self.bound[1])
         if win and win["cg"][2:] != self.size:
             self.place()
-        knock, page = self.brain.knock, self.world.page()
-        if not knock or knock is self.told:
-            return
-        self.told = knock
-        if page and self.current and self.brain.web:
-            x, y = knock[0] - page[0], knock[1] - page[1]
-            if 0 <= x < page[2] and 0 <= y < page[3]:
-                self.current.write((json.dumps({"cmd": "paw", "x": round(x), "y": round(y)}) + "\n").encode())

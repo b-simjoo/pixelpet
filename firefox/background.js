@@ -12,7 +12,6 @@ function connect() {
     const mine = native;
     native.onMessage.addListener((m) => {
         if (m.ready) { wait = 5000; again(); }
-        else if (m.cmd === "paw" && front !== null && pages.has(front)) pages.get(front).postMessage(m);
     });
     native.onDisconnect.addListener(() => {
         if (native === mine) native = null;

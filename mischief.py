@@ -1,6 +1,6 @@
 """Opt-in naughtiness: roaming anywhere, bothering windows, text and controls.
 
-A mixin for Brain. It only decides; pet.py carries out .command, .want_bite and .knock.
+A mixin for Brain. It only decides; pet.py carries out .command and .want_bite.
 """
 import math
 import random
@@ -9,10 +9,10 @@ from world import Ledge
 
 GATE = 34                # the middle of a portal is this far above the feet of who walks through
 
-MISSIONS = ("roam", "yank", "tug", "block", "paw", "movie", "typist")
+MISSIONS = ("roam", "yank", "tug", "block", "movie", "typist")
 OPTIONS = ("roam", "shrink", "tug", "typing", "eat", "elements", "clutter", "typist")
 AMOUNTS = (0.25, 0.5, 1.0, 2.0, 4.0)   # how much naughtier than normal, for levels 1 to 5
-PAUSE = {"shrink": (120, 300), "tug": (50, 130), "elements": (40, 110),
+PAUSE = {"shrink": (120, 300), "tug": (50, 130),
          "typist": (60, 180)}  # seconds, at the normal level
 
 
@@ -30,14 +30,12 @@ class Mischief:
         self.keys = []             # when text was last typed
         self.want_bite = False     # ask for the word before the caret
         self.chomped = -9.0
-        self.knock = None          # (x, y, birth): shake the picture here
         self.stuck = 0.0
         self.web = True            # allowed to live in web pages
         self.movie_rest = 0.0      # seconds before watching the next film
         self.ed_open = False       # the VS Code extension is connected
         self.ed_keys = []          # when something was typed there
-        self.ed_orders = []        # what to tell the extension: enter | leave | eat | paw
-        self.ed_paw = 0.0
+        self.ed_orders = []        # what to tell the extension: enter | leave | eat
 
     def much(self, key):
         """How much of a prank the user wants: 1 is normal. Pauses run this much faster."""
@@ -167,10 +165,6 @@ class Mischief:
         if self.may["eat"] and not self.eat_rest and self.age > 3 and self.clock - self.ed_keys[-1] < 1:
             self.eat_rest = random.uniform(180, 420)
             self.ed_orders.append("eat")
-            self.ed_paw = self.clock
-        elif self.may["elements"] and self.age > 3 and self.clock - self.ed_paw > 4 / self.much("elements"):
-            self.ed_paw = self.clock
-            self.ed_orders.append("paw")
 
     def come_back(self, rest=None):
         """Out of the editor, onto the window it is in."""
@@ -207,8 +201,6 @@ class Mischief:
                 for side in (-1, 1):
                     if self._tug_room(win, side) > 80 and self.w.top_at(x + 6 if side < 0 else x + w - 6, y + 14) == wid:
                         ideas.append(("tug", wid, side))
-        if "elements" in ready and self.w.boxes:
-            ideas += [("paw", b) for b in random.sample(self.w.boxes, min(2, len(self.w.boxes)))]
         if not ideas:
             return False
         self._go(random.choice(ideas), quick=True)
@@ -306,12 +298,6 @@ class Mischief:
             if x + w + 60 < s[0] + s[2]:
                 return x + w + 32, y + h
             return (x - 32 if x - 60 > s[0] else x + w - 40), y + h
-        if kind == "paw":
-            x, y, w, h = b = self.mission[1]
-            if b not in self.w.boxes:
-                return None
-            s = self.w.screen_at(x, y)
-            return (x - 18 if x - 40 > s[0] else x + w + 18), y + h / 2 + 22
         win = self.w.window(self.mission[1])
         if not win:
             return None
@@ -328,7 +314,7 @@ class Mischief:
         elif self.mission[0] == "movie":
             self.movie_rest = random.uniform(120, 300)
         elif self.mission[0] not in ("spot", "seat", "prowl"):
-            key = {"paw": "elements"}.get(self.mission[0], self.mission[0])
+            key = self.mission[0]
             self.pause[key] = random.uniform(*PAUSE[key])
         if self.may["roam"]:
             self.enter("sit", random.uniform(2, 5))
@@ -339,7 +325,7 @@ class Mischief:
         aim = self._aim()
         kind = self.mission[0]
         allowed = {"spot": self.may["roam"], "seat": self.may["roam"], "type": self.may["typing"] or self.may["eat"],
-                   "paw": self.may["elements"], "movie": self.web, "prowl": self.hunt}.get(kind, self.may.get(kind))
+                   "movie": self.web, "prowl": self.hunt}.get(kind, self.may.get(kind))
         if not aim or not allowed or self.w.busy():
             return self._finish()
         if self.state == "roam":
@@ -374,12 +360,9 @@ class Mischief:
                 self.enter("typist", random.uniform(25, 60) * self.much("typist") ** 0.5)
             elif kind == "shrink":
                 self.enter("yank", 1.5)
-            elif kind == "tug":
+            else:
                 self.facing = -self.mission[2]       # teeth in the window, walking backwards
                 self.enter("tug", random.uniform(2, 5) * self.much("tug") ** 0.5)
-            else:
-                self.facing = 1 if self.mission[1][0] > self.x else -1
-                self.enter("paw", 2.2)
         elif self.state == "movie":
             self.x, self.y = aim
             box = self.w.video()
@@ -416,12 +399,5 @@ class Mischief:
                 self.eat_rest = random.uniform(180, 420)
                 if not self.may["typing"]:
                     self.left = 1.5
-            if self.left <= 0:
-                self._finish()
-        elif self.state == "paw":
-            x, y, w, h = self.mission[1]
-            for swipe in (0.4, 1.1, 1.8):
-                if self.age - dt < swipe <= self.age:
-                    self.knock = (x + min(w / 2, 40) if self.facing > 0 else x + w - min(w / 2, 40), y + h / 2, self.clock)
             if self.left <= 0:
                 self._finish()

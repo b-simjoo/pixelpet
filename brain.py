@@ -898,8 +898,6 @@ class Brain(Mischief, Clutter, Play, Touch, Habits, Attend):
             pose, eyes, frame = "hang", "wide", int(self.clock * 5)
         elif s == "movie":
             pose, eyes, frame = "lounge", f"{self.facing},-1", int(self.clock * 0.7)
-        elif s == "paw":
-            pose, eyes, frame = "paw", "open", int(0.25 < (self.age + 0.1) % 0.7 < 0.5)
         elif s == "block":
             chewing = self.clock - self.chomped < 1.6
             eyes = "happy" if chewing or self.age % 5 > 3.5 else "open"

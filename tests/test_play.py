@@ -141,7 +141,7 @@ def prank(state, seed):
     w.elem_owner, w.elements = "q", [[20, 40, 90, 30]]; w.rebuild()
     keys = lambda: [b.typed((800, 500, 18)) for _ in range(8)]
     keys()
-    b._go({"roam": ("spot", 1500, 200), "tug": ("tug", "q", -1), "block": ("type",), "paw": ("paw", w.boxes[0])}[state])
+    b._go({"roam": ("spot", 1500, 200), "tug": ("tug", "q", -1), "block": ("type",)}[state])
     for _ in range(300):
         keys(); run(.04)
         if b.state == state:
@@ -149,7 +149,7 @@ def prank(state, seed):
     assert b.state == state, (state, b.state)
     log.clear()
     return w, b, run, log
-for state in ("roam", "tug", "block", "paw"):
+for state in ("roam", "tug", "block"):
     w, b, run, log = prank(state, 3); b.give(YARN); run(.5); assert b.state == "watch", (state, log)
     b.throw_ball(600, -500); assert run(20, until=lambda: b.state == "offer"), (state, log)
     w, b, run, log = prank(state, 4); b.returned = True; run(1.5); assert "greet" in log, (state, log)
