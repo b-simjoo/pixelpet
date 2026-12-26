@@ -118,10 +118,15 @@ jobs:
           path: dist/*.AppImage
           if-no-files-found: error
 
+  # GitHub often has no Mac free and gives up after a quarter of an hour, so two kinds are asked; one is enough for a release
   macos:
     needs: tests
-    runs-on: macos-latest
+    runs-on: ${{ matrix.system }}
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        system: [macos-latest, macos-15]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
@@ -136,7 +141,7 @@ jobs:
           mkdir out && ditto -c -k --keepParent dist/PixelPet.app "out/PixelPet-$version-macos-$(uname -m).zip"
       - uses: actions/upload-artifact@v7
         with:
-          name: macos
+          name: ${{ matrix.system }}
           path: out/
           if-no-files-found: error
 
@@ -168,7 +173,9 @@ jobs:
           if-no-files-found: error
 
   release:
-    if: github.ref_type == 'tag'
+    if: >-
+      !cancelled() && github.ref_type == 'tag' && needs.linux.result == 'success' && needs.install.result == 'success' &&
+      needs.appimage.result == 'success' && needs.windows.result == 'success' && needs.macos.result != 'failure'
     needs: [linux, install, appimage, macos, windows]
     runs-on: ubuntu-latest
     permissions:
@@ -179,6 +186,8 @@ jobs:
         with:
           path: out
           merge-multiple: true
+      - name: Is everything there?
+        run: ls out/*setup.exe out/*windows*.zip out/*macos*.zip out/*.deb out/*.rpm out/*.pkg.tar.zst out/*.AppImage out/*source.tar.gz out/*.vsix out/*.xpi
       - run: |
           sed "s/VERSION/${GITHUB_REF_NAME#v}/g" .github/release.md > notes.md
           (cd out && sha256sum * > SHA256SUMS && cat SHA256SUMS)
