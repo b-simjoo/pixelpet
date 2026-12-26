@@ -9,7 +9,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 NAME = "io.github.pixelpet"
-FIREFOX_ID = "pixelpet@pixelpet.local"
+FIREFOX_IDS = ("pixelpet@b-simjoo.github.io", "pixelpet@pixelpet.local")     # in Mozilla's store; the owner's private one before it
 CHROME_IDS = ("kemoejgcbcjolnecpbeegkbmnidkgglj",)       # from "key" in chrome/manifest.json; the Chrome Web Store may give another
 FROZEN = bool(getattr(sys, "frozen", False))
 WINDOWS = sys.platform == "win32"
@@ -19,7 +19,7 @@ EVERYWHERE = ("/usr/lib/mozilla", "/usr/lib64/mozilla")                     # th
 
 
 def entry(kind, program):
-    who = {"allowed_extensions": [FIREFOX_ID]} if kind == "firefox" else {"allowed_origins": [f"chrome-extension://{i}/" for i in CHROME_IDS]}
+    who = {"allowed_extensions": [*FIREFOX_IDS]} if kind == "firefox" else {"allowed_origins": [f"chrome-extension://{i}/" for i in CHROME_IDS]}
     return {"name": NAME, "description": "PixelPet", "path": str(program), "type": "stdio", **who}
 
 
@@ -118,7 +118,7 @@ def remove():
 
 def called(argv):
     """Did a browser start us? Chrome names the extension first, Firefox last."""
-    return argv[1:2] != [] and (argv[1].startswith("chrome-extension://") or argv[-1] == FIREFOX_ID)
+    return argv[1:2] != [] and (argv[1].startswith("chrome-extension://") or argv[-1] in FIREFOX_IDS)
 
 
 def serve():

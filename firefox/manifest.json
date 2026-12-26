@@ -1,13 +1,13 @@
 {
   "manifest_version": 2,
   "name": "PixelPet",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "description": "A small pixel-art cat walks on your web pages. For the free PixelPet program, which must be installed on this computer.",
   "author": "Behnam Simjoo",
   "homepage_url": "https://github.com/b-simjoo/pixelpet",
   "browser_specific_settings": {
     "gecko": {
-      "id": "pixelpet@pixelpet.local",
+      "id": "pixelpet@b-simjoo.github.io",
       "strict_min_version": "140.0",
       "data_collection_permissions": { "required": ["websiteContent", "websiteActivity"] }
     }

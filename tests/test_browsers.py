@@ -19,7 +19,7 @@ chrome, firefox, code = read("chrome/manifest.json"), read("firefox/manifest.jso
 
 # the names agree
 known = "".join(chr(97 + int(c, 16)) for c in hashlib.sha256(base64.b64decode(chrome["key"])).hexdigest()[:32])
-assert known in browsers.CHROME_IDS and firefox["browser_specific_settings"]["gecko"]["id"] == browsers.FIREFOX_ID
+assert known in browsers.CHROME_IDS and firefox["browser_specific_settings"]["gecko"]["id"] == browsers.FIREFOX_IDS[0]
 assert chrome["version"] == firefox["version"] and all(len(m["description"]) <= 132 for m in (chrome, firefox))
 assert browsers.NAME in (ROOT / "firefox/background.js").read_text()
 
@@ -37,7 +37,7 @@ if sys.platform == "linux":
         path.write_text(wrong); assert browsers.register() == [path], wrong
     good = {**json.loads(path.read_text()), "path": "/bin/sh"}; path.write_text(json.dumps(good)); assert browsers.register() == []    # another copy of the pet
     assert len(browsers.remove()) == 2 and browsers.remove() == []
-assert browsers.called(["pet", "chrome-extension://abc/"]) and browsers.called(["pet", "x.json", browsers.FIREFOX_ID])
+assert browsers.called(["pet", "chrome-extension://abc/"]) and all(browsers.called(["pet", "x.json", i]) for i in browsers.FIREFOX_IDS)
 assert not any(browsers.called(["pet", *a]) for a in ([], ["--tell", "status"], ["--hands"]))
 
 # every file that is named is packed, and nothing for development

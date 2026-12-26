@@ -66,8 +66,8 @@ certifications.
 
 ## Firefox Add-ons
 
-[Submit](https://addons.mozilla.org/developers/addon/submit/distribution), "On this site", `pixelpet-firefox-VERSION-unsigned.xpi`. An
-add-on with the ID `pixelpet@pixelpet.local` that Mozilla signed before belongs to the account that sent it: upload this as a new version there, and choose "On this site".
+[Submit](https://addons.mozilla.org/developers/addon/submit/distribution), "On this site", `pixelpet-firefox-VERSION-unsigned.xpi`. The
+first time as a new add-on, later as a new version of it. `pixelpet@pixelpet.local` was a private version, signed only for its author; never delete an add-on there to start anew, because its ID is lost then.
 
 | Field | |
 | --- | --- |

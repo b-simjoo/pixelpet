@@ -374,6 +374,6 @@ def entry(*args):
     return subprocess.run([sys.executable, str(mac.PET.parent / "mac_app/main.py"), *args], capture_output=True, text=True,
                           env={**os.environ, "PYTHONPATH": str(stub), "QT_PLUGIN_PATH": "/evil"}).stdout.strip()
 assert (entry(), entry("--hands")) == ("pet None", "hands")
-assert entry("chrome-extension://abc/") == entry("x.json", "pixelpet@pixelpet.local") == "host"        # a browser starts it
+assert entry("chrome-extension://abc/") == entry("x.json", "pixelpet@b-simjoo.github.io") == "host"        # a browser starts it
 shutil.rmtree(home)
 print("ok")

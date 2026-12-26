@@ -21,7 +21,7 @@ This writes `firefox/dist/pixelpet-VERSION.xpi`. It only packs these files into 
 ## Not in the add-on, here for reference
 
 - `firefox/host.py`: the native messaging host, passes messages to the PixelPet program over a local socket
-- `browsers.py`, `firefox/install.py`: write the native messaging manifest, for the ID `pixelpet@pixelpet.local` only
+- `browsers.py`, `firefox/install.py`: write the native messaging manifest, for this add-on (`pixelpet@b-simjoo.github.io`) and an older private one of the same author
 - `web.py`: the end of it in the program, shows what is done with the messages
 - `PRIVACY.md`: the privacy policy
 
