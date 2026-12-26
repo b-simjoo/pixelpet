@@ -64,8 +64,7 @@ jobs:
         with:
           python-version: "3.13"
           cache: pip
-      - run: pip install -r requirements.txt pyinstaller
-      - run: python build_mac.py
+      - run: ./build_mac.sh
       - run: python tests/smoke.py dist/PixelPet.app/Contents/MacOS/PixelPet
       - name: Pack
         run: mkdir out && ditto -c -k --keepParent dist/PixelPet.app "out/PixelPet-macos-$(uname -m).zip"

@@ -1,5 +1,7 @@
 # PixelPet
 
+<p align="center"><img src="docs/banner.gif" width="840" alt="A ginger pixel cat comes out of a portal and plays with the word PixelPet: it steals the dot of the i, a ball of wool, chases it over the letters and bats it back. Then it leaves through the next portal."></p>
+
 A small pixel-art cat that lives on your desktop. It walks along the edges of your windows, jumps from one to the next,
 hunts the pointer, naps in its house, nods to your music, and leaves you in peace when you need to focus.
 
@@ -16,8 +18,7 @@ python3 pet.py
 ```
 
 Linux needs PyQt6, numpy, and `parec`, `pacat` and `pactl` for sound; `python3-gi` with Atspi lets the cat see buttons and typing.
-On a Mac: `python3 -m venv .venv && .venv/bin/pip install -r requirements.txt && .venv/bin/python pet.py`, or build the app with
-`build_mac.py`.
+On a Mac, build the app: see below.
 
 On Windows, with Python 3.13 or newer from python.org:
 
@@ -31,8 +32,41 @@ py -m venv .venv
 
 Starting it a second time opens the settings. They are also in the menu: right-click the cat or its tray icon.
 
-Without Python: every run of the "Build" workflow on GitHub keeps `PixelPet.app` (Apple silicon) and a folder with `PixelPet.exe`
-under its artifacts. Neither is signed by a known publisher, so macOS and Windows ask before the first start.
+Without Python: every successful run of the "Build" workflow on GitHub keeps `PixelPet.app` (Apple silicon) and a folder with
+`PixelPet.exe` under its artifacts. Neither is signed by a known publisher, so macOS and Windows ask before the first start.
+
+## On a Mac
+
+You need Apple's command line tools (`xcode-select --install`) and Python 3.13 or newer, from python.org or with
+`brew install python@3.13`. Then, in Terminal:
+
+```bash
+git clone https://github.com/b-simjoo/pixelpet.git
+cd pixelpet
+./build_mac.sh --install
+```
+
+This builds `PixelPet.app`, puts it into Applications and starts it. There is no Dock icon: the cat is on the screen and its
+icon in the menu bar. Without `--install` the app stays in `dist/`. Tried on Apple silicon with macOS 27.
+
+**Permissions.** The cat runs without any. Two things need one, and macOS asks for it:
+
+- *Accessibility*, to move windows and to see buttons and typing: "Allow…" at the bottom of the settings, then switch PixelPet on
+  in System Settings, Privacy & Security, Accessibility.
+- *System audio recording*, to nod to your music: macOS asks when something plays; later it is under Privacy & Security, Screen & System Audio
+  Recording. It needs macOS 14.2 or newer.
+
+**Update.** Quit the cat (right-click it, then Quit), then `git pull` and `./build_mac.sh --install`. For macOS every build is a new
+app, so it may want the permissions again. If PixelPet is switched on in the list but nothing happens, remove it there with "−" and
+press "Allow…" once more.
+
+**Downloaded instead of built.** macOS blocks the first start. Try to open it once, then press "Open Anyway" in System Settings,
+Privacy & Security. An app you built yourself is not blocked.
+
+**Remove.** Switch off "Start after login" in the settings, quit the cat, and delete `PixelPet.app` and `~/.config/pixelpet.json`.
+
+**From source.** After a build, `.venv/bin/python pet.py` runs the cat without the app; moving windows, buttons, typing and music
+work only in the app.
 
 ## With the cat
 

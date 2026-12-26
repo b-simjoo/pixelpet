@@ -19,6 +19,7 @@ A small pixel-art cat that lives on the user's windows. Runs on KDE Plasma
 - `firefox/`: extension, `host.py` (started by Firefox, joins it to the pet) and `install.py`; `web.py` is the pet's end. Only shapes and
   "a video plays" leave the page: never addresses, titles or text.
   A change in `firefox/*.js` needs a new signature from Mozilla, so prefer to fix things in `web.py`.
+- `docs/banner.py` draws `docs/banner.gif` for the README with the pet's own sprites (needs Pillow): run it again when the cat looks different.
 - `vscode/`: the extension; it finds the pet at `$XDG_RUNTIME_DIR/pixelpet.sock` or `/tmp/pixelpet.sock`.
 
 ## Settings
@@ -67,7 +68,7 @@ Talk to it: `.venv/bin/python pet.py --tell status` (or `look`, `portal`, `focus
 `system/mac_hands.py` is a process of its own that alone uses the Accessibility API; `Hands` in `system/mac.py` starts it only while a
 setting needs it. The permission is asked for only by the button in the panel, and only in
 PixelPet.app (`mac_app/`): started otherwise it would go to the terminal, Claude or a shared Python, and all they run. The app is its own helper (`--hands`).
-Build: `.venv/bin/pip install pyinstaller`, `.venv/bin/python build_mac.py`, gives `dist/PixelPet.app`. It never watches keys, and never looks at password fields,
+Build: `./build_mac.sh` (`build_mac.py` in a `.venv`), gives `dist/PixelPet.app`; `--install` also replaces the one in Applications. It never watches keys, and never looks at password fields,
 terminals, password managers or VS Code (which has its extension). Keep it that way.
 - [x] PixelPet.app: starts, is the responsible process of itself and of its helper, also when launchd starts it; runs no script or PYTHON... it is given
 - [x] hardened runtime (`build_mac.py`) with one entitlement: DYLD_INSERT_LIBRARIES no longer gets into the pet or its helper
