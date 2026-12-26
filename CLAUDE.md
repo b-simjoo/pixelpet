@@ -1,0 +1,94 @@
+# PixelPet
+
+A small pixel-art cat (optionally with a dog and a mouse) that lives on the user's windows. Runs on KDE Plasma
+(Wayland), where it is complete; the macOS version is being built in stages.
+
+## With the user
+- Answer in informal Persian. UI texts are informal Persian too.
+- Keep the pet small and calm: new things should mostly answer something the user does.
+- Never test sound on music the user is playing: use `test-beat-126bpm.wav`.
+- Screenshots of the desktop show private things: crop close to the pet, delete them afterwards.
+
+## Map
+- No Qt, all behaviour: `brain.py` with the mixins `mischief.py`, `clutter.py`, `play.py`, `touch.py`, `dance.py`; `feud.py`, `world.py`, `swing.py`.
+- Drawing: `sprites.py`, `toys.py`, `voice.py` (sounds), `cloud.py`, `portal.py`, `ball.py`. Windows and settings: `pet.py`, `panel.py`, `customize.py`.
+- `system/`: everything that depends on the desktop. `__init__.py` lists the interface; `linux.py`, `mac.py`, and
+  `controls.py` (what both can be asked from outside). Nothing outside `system/` may import D-Bus, gi, X11 or PyObjC.
+- `mood.py`, `beat.py` (tempo tracking is portable, its `Listener` uses parec), `elements.py`, `idle.py`, `xshape.py`, `bridge.js`, `ripple/` serve Linux.
+- `firefox/`: extension, `host.py` (started by Firefox, joins it to the pet) and `install.py`; `web.py` is the pet's end. Only shapes and
+  "a video plays" leave the page: never addresses, titles or text.
+  The user has a signed copy installed (same code): a change in `firefox/*.js` needs a new signature, so prefer to fix things in `web.py`.
+- `vscode/`: the extension; it finds the pet at `$XDG_RUNTIME_DIR/pixelpet.sock` or `/tmp/pixelpet.sock`.
+
+## Falling
+With "roam" on the cat never drops by itself: `lose_ground` lets it stay in the air when a window goes, and it walks down to an edge (`_seat`).
+Only what the user does (dropping, throwing, a hunt or game that ends in the air) makes it fall. New code: `lose_ground`, not `fall`.
+
+## Tests
+`test_brain.py`, `test_play.py`, `test_touch.py`, `test_trackpad.py`, `test_swing.py`, `test_beat.py`, `test_web.py`, `test_mac.py`, `test_hands.py`, `test_sound.py`, `test_dance.py`, `test_roam.py`, `test_voice.py`: each is a plain script that prints `ok`
+("all good" for beat). Run them in parallel. `test_mac.py` and `test_hands.py` use stand-ins for Apple's frameworks and prove nothing about macOS.
+
+## macOS
+Setup: `python3 -m venv .venv && .venv/bin/pip install -r requirements.txt`, then `.venv/bin/python pet.py`.
+Talk to it: `.venv/bin/python pet.py --tell status` (or `look`, `portal`, `quarrel`, `mess 12`, `toss ball 700 -600`).
+
+### Stage 1, written without a Mac: check every line
+- [x] starts; no Dock icon; one at a time; never takes the focus (macOS 27.2.1, two Qt variables in `prepare()`)
+- [ ] menu bar icon with a working menu; the panel opens in front and takes the keyboard
+- [ ] transparent background, no shadow, stays visible while another app is active
+- [x] `--tell look`: windows bottom to top, right sizes, `active` right, ledges on their top edges; the Dock's ledge is at its top
+- [ ] the Dock is treated as as wide as the screen; its real width needs Accessibility. Dock at the side and hidden Dock
+- [x] click, drag, scroll on the cat work; clicks right beside it reach the app below; a menu-given ball can be thrown
+- [ ] clicking the cat probably takes the focus from typing; the user does not mind
+- [ ] all Spaces, Mission Control, a fullscreen app hides it (see `fills()`, also with a notch), second screen
+- [ ] smooth after minutes in the background (App Nap); CPU at rest: listing the windows was 5-6% of a core at 20/s, now asked for 7/s while nothing moves: measure again
+- [ ] nobody there for two minutes, welcome, lock screen; autostart after login
+- [ ] VS Code extension connects
+- [x] Stage Manager: the cat may sit on the pictures in its strip, on purpose; each counts once (`STRIP` in `convert`)
+- [ ] `Strip` holds those pictures through a ~2 s swap that was seen only in a test script restarting Qt's event loop: do not tune it
+  until the real pet shows one.
+- [x] a cat on a Stage Manager picture that is clicked rides the growing window (`Stage` in `system/mac.py`, `Brain.inherit`): the user tried it and is happy
+- [x] the open panel can be found again: Dock icon, Cmd-Tab, Mission Control (activation policy in `bring_up`): the user tried it and is happy
+### Stage 2, written without a Mac: moving windows, controls, caret, eating words
+`system/mac_hands.py` is a process of its own that alone uses the Accessibility API; `Hands` in `system/mac.py` starts it only while a
+setting needs it. The permission is asked for only by the button in the panel, and only in
+PixelPet.app (`mac_app/`): started otherwise it would go to the terminal, Claude or a shared Python, and all they run. The app is its own helper (`--hands`).
+Build: `.venv/bin/pip install pyinstaller`, `.venv/bin/python build_mac.py`, gives `dist/PixelPet.app`. It never watches keys, and never looks at password fields,
+terminals, password managers or VS Code (which has its extension). Keep it that way.
+- [x] PixelPet.app: starts, is the responsible process of itself and of its helper, also when launchd starts it; runs no script or PYTHON... it is given
+- [x] hardened runtime (`build_mac.py`) with one entitlement: DYLD_INSERT_LIBRARIES no longer gets into the pet or its helper
+- [ ] the real autostart switch and a login, with the app
+- [ ] ad-hoc signed, so every build probably needs the permission again; a signing identity of the user's own would avoid that
+- [ ] the panel's button, the switch in System Settings, and the row disappearing without a restart; taking the permission away again
+- [ ] tug, push, shrink on real windows; `--tell status` shows `hands`; windows are matched by pid and frame
+- [ ] caret in TextEdit, Notes, Safari, Firefox; nothing in password fields and terminals; CPU while typing
+- [ ] eating a word deletes exactly that word, also with Persian and emoji, and undo brings it back
+- [ ] controls: boxes sit on the real buttons
+### Trackpad (`touch.py`): two fingers over the cat or the ball
+Never tried on Linux: the user's PC there has only a mouse. Qt's xcb gives wheels no phase, so scrolling pets the cat as before and does not
+move the ball; pinch and turn may arrive as Qt gestures.
+`Figure.wheelEvent` and `Figure.feel` hand scrolls, pinches, turns and the double tap to the brain; `fingers()` in `ball.py` tells a trackpad from
+a wheel and drops the momentum. No permission needed. This Mac's trackpad has neither pressure nor haptics.
+- [x] AppKit events handed to the pet's own view arrive through Qt with the right signs (macOS 27.2.1, PyQt6 6.10.2)
+- macOS 27.2.1 gives scrolls to the pet, but pinch, turn and double tap to nobody, not even to a global monitor (the user tried). So `Fingers` in
+  `system/mac.py` reads the finger positions from MultitouchSupport, a private framework, only while the pointer is over the cat, and
+  `trackpad.py` finds the gestures. No permission needed. Two right clicks in a row count as a double tap, too.
+- [ ] the user's own pinch, turn and double tap; `--tell status`, `touch.heard` says which way each came: "fingers", "clicks", "qt"
+- [ ] `voice.py` makes every sound; `Brain.say` asks for one, `cry()` and `hum()` play it (NSSound; on Linux
+  `system/linux_sound.py`, one pacat stream that is open only while needed). The first purr was too loud and not cute (user): keep everything very soft, only in answer to the user, never while `busy()`
+- [ ] `CALM`, `RUSH`, `WRONG`, `TICKLE` are guesses: tune with the user, `--tell status` shows `touch` (speed, fur, flips, grip)
+- Two fingers on the ball: it goes with them (`Ball.swept`) and flies the way they went in the last 0.1 s (`push_ball`, `let_ball`); also off the
+  pointer. Qt reports the momentum after a lift as a second `ScrollBegin`: `fingers()` ignores those.
+- [ ] throws with real fingers: `THROW`, `FLICK` and the 1.2 in `_flick`
+### Music (`system/mac_sound.py`): what the Mac plays, never the microphone
+A Core Audio process tap feeds `beat.BeatTracker`; it exists only while another program plays. Only in PixelPet.app: started otherwise macOS would
+ask for the terminal or Python. No permission means only zeros: `deaf` in `--tell status`, `music`. `PIXELPET_LISTEN_PID` limits it to one program, for tests.
+- [x] the built app hears `test-beat-126bpm.wav` played by afplay: 126.0 BPM, the cat dances, lets go when it ends (macOS 27.2.1)
+- `dance.py`: nod first, then a new move every eight beats, chosen by the mood (`TASTE`); paws and landings on the beat
+- `mood.py`: calm or lively from tempo, bass and fullness, fitted to the labelled Apple Loops; about 3 in 4 right on loops it had not seen. "Cheerful"
+  against "Dark" could not be learned (it only learned the genre), major or minor is weak: hardly used. `--tell status`: `mood`, `move`
+- [ ] the mood of real songs; a fast song followed at half its tempo counts as calmer than it is
+- [ ] the nod is on the beat for eye and ear, also with Bluetooth headphones (`Core.delay`, `BLUETOOTH_DELAY`); real songs
+### Later
+4. The bent light around portals: live capture of the small area under it. Must not freeze or hide the window below, nor disturb typing.
+5. Remove finished settings from `MISSING`/`NOTES` in `system/mac.py`.

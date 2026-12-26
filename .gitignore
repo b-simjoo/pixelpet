@@ -1,0 +1,9 @@
+__pycache__/
+*.pyc
+.venv/
+/build/
+/dist/
+/firefox/dist/
+/vscode/*.vsix
+*.log
+.claude/settings.local.json
