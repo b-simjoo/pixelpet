@@ -8,7 +8,9 @@ import json
 import math
 import os
 import plistlib
+import platform
 import socket
+import subprocess
 import sys
 import tempfile
 import time
@@ -26,7 +28,7 @@ from PyQt6.QtCore import QEvent, QObject, QProcess, Qt, QTimer
 from PyQt6.QtGui import QCursor, QGuiApplication
 from PyQt6.QtNetwork import QLocalServer
 
-from system.controls import Controls
+from system.controls import Controls, source
 from system.mac_sound import Listener
 from trackpad import Trackpad
 from world import DOCK_GAP
@@ -34,7 +36,7 @@ from world import DOCK_GAP
 __all__ = ["prepare", "ready", "Bridge", "adopt", "set_clickable", "bring_up", "Access", "Listener", "Idle",
            "screen_locked", "load_ripple", "unload_ripple", "autostart_on", "set_autostart", "tell",
            "permission", "ask_permission", "CAN_ASK", "MISSING", "NOTES", "TRAY_OPENS_PANEL",
-           "overhear", "hum", "cry", "TAPS_CLICK"]
+           "overhear", "hum", "cry", "TAPS_CLICK", "package", "launch", "reveal"]
 
 LABEL = "io.github.pixelpet"
 AGENT = Path.home() / "Library" / "LaunchAgents" / f"{LABEL}.plist"
@@ -43,6 +45,7 @@ PET = Path(__file__).resolve().parent.parent / "pet.py"
 CAN_ASK = bool(getattr(sys, "frozen", False))    # we are PixelPet.app, see mac_app/
 AWAY = 120                # seconds, as in idle.py
 ANY_INPUT = 0xFFFFFFFF    # kCGAnyInputEventType
+WHEEL = 22                # kCGEventScrollWheel
 LEVEL = 25                # NSStatusWindowLevel: above ordinary windows and the Dock
 STRIP = "WindowManager"   # Stage Manager
 MENU_BAR = 24             # its layer in the window list
@@ -698,8 +701,10 @@ class Access(QObject):
         self.hands = hands()
         self.hands.heard = self.hear
         self.timer = QTimer(self, interval=1500, timeout=self.ask)
+        self.wheel = QTimer(self, interval=100, timeout=self.feel_wheel)
 
-    def use(self, boxes, typing):
+    def use(self, boxes, typing, scroll=False):
+        self.wheel.start() if scroll else self.wheel.stop()
         self.hands.need(boxes=boxes, typing=typing)
         if boxes:
             self.timer.start()
@@ -715,6 +720,11 @@ class Access(QObject):
 
     def active(self):
         return next((w for w in self.world.windows if w["active"] and w["kind"] == "win"), None)
+
+    def feel_wheel(self):
+        """macOS tells how long ago something was scrolled, but not where. It needs no permission."""
+        if Quartz.CGEventSourceSecondsSinceLastEventType(0, WHEEL) < 0.1:
+            self.brain.scrolled(self.world.window(self.world.top_at(*self.world.cursor)))
 
     def ask(self):
         win = self.active()
@@ -747,6 +757,21 @@ def load_ripple():
 
 def unload_ripple():
     pass
+
+
+def package():
+    if not CAN_ASK:
+        return source(PET.parent)
+    return (f"PixelPet-{{}}-macos-{platform.machine()}.zip", "Quit the cat, open the file and move PixelPet.app into Applications in place of the old one. "
+            "macOS may want the permissions again: see “On a Mac” in the README.", False)
+
+
+def launch(what):
+    subprocess.Popen(["/usr/bin/open", str(what)])
+
+
+def reveal(path):
+    subprocess.Popen(["/usr/bin/open", "-R", str(path)])
 
 
 def _command():

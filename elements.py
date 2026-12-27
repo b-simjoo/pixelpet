@@ -2,6 +2,7 @@
 
 {"boxes": pid}   -> positions of the visible controls of that app's active window
 {"watch": true}  -> from now on, report where the text caret is whenever text is typed
+{"scroll": true} -> from now on, report that a scroll bar has moved, and in which app
 {"bite": true}   -> delete the last finished word before the caret in the field typed into last
 
 Separate from the pet because a frozen app can block these calls for seconds. What is typed
@@ -29,6 +30,7 @@ OFF_LIMITS = {R.PASSWORD_TEXT, R.TERMINAL}
 field = None        # where text was typed last
 typed_at = 0.0
 sent_at = 0.0
+rolled_at = 0.0
 
 
 def say(**message):
@@ -84,6 +86,17 @@ def on_insert(event):
         pass
 
 
+def on_value(event):
+    global rolled_at
+    try:
+        now = time.monotonic()
+        if now - rolled_at > 0.05 and event.source.get_role() == R.SCROLL_BAR:
+            rolled_at = now
+            say(scroll=event.source.get_process_id())
+    except Exception:
+        pass
+
+
 def bite():
     """Returns the deleted word, or None when it is not a safe or sensible place."""
     if not field or time.monotonic() - typed_at > 10:
@@ -117,6 +130,8 @@ def request(channel, condition):
         say(boxes=found)
     if ask.get("watch"):
         listener.register("object:text-changed:insert")
+    if ask.get("scroll"):
+        bars.register("object:property-change:accessible-value")
     if ask.get("bite"):
         try:
             say(ate=bite())
@@ -127,7 +142,7 @@ def request(channel, condition):
 
 Atspi.init()
 Atspi.set_timeout(300, 1000)
-listener = Atspi.EventListener.new(on_insert)
+listener, bars = Atspi.EventListener.new(on_insert), Atspi.EventListener.new(on_value)
 loop = GLib.MainLoop()
 sys.stdin.reconfigure(line_buffering=True)
 GLib.io_add_watch(sys.stdin.fileno(), GLib.IO_IN | GLib.IO_HUP, request)

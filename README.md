@@ -24,7 +24,7 @@ Nearly all of it can be switched off in the settings, and much of it has a slide
 </tr>
 <tr>
 <td width="50%" valign="top"><img src="docs/carry.gif" width="100%" alt="The cat is carried by the scruff of its neck into its house and falls asleep there"><br><b>Pick it up</b> by dragging. Drop it on its house and it stays in for a while.</td>
-<td width="50%" valign="top"><img src="docs/ball.gif" width="100%" alt="A ball of wool is thrown, the cat runs after it and brings it back"><br><b>Throw</b> the ball or a fish from its menu. It fetches the ball, and eats the fish.</td>
+<td width="50%" valign="top"><img src="docs/ball.gif" width="100%" alt="A ball of wool is thrown, the cat runs after it and brings it back"><br><b>Throw</b> the ball or a fish from its menu. It fetches the ball, and eats the fish. The ball may bounce off a window or button, or just miss it. After a good game the cat washes and takes a nap.</td>
 </tr>
 <tr>
 <td width="50%" valign="top"><img src="docs/tricks.gif" width="100%" alt="The cat turns a somersault, then gets dizzy"><br><b>Click twice</b> for a somersault; too many clicks, and it is offended. Draw circles around it, and it gets dizzy.</td>
@@ -44,7 +44,7 @@ Nearly all of it can be switched off in the settings, and much of it has a slide
 <td width="50%" valign="top"><img src="docs/web.gif" width="100%" alt="The cat jumps between boxes of a web page and then watches the video in it"><br><b>Walks on web pages,</b> and lies down in front of a video. In Firefox and Chrome, with the extension below.</td>
 </tr>
 <tr>
-<td width="50%" valign="top"><img src="docs/tug.gif" width="100%" alt="The cat pulls a window to the left, then back to the right"><br><b>Tugs at windows.</b> Off until you allow mischief in the settings.</td>
+<td width="50%" valign="top"><img src="docs/tug.gif" width="100%" alt="The cat pulls a window to the left, then back to the right"><br><b>Tugs at windows.</b> Off until you allow mischief in the settings. So is getting under the wheel: when you scroll, it comes under the pointer to be petted instead.</td>
 <td width="50%" valign="top"><img src="docs/mess.gif" width="100%" alt="The cat fetches toys until the desktop is covered, then they are swept away"><br><b>Makes a mess</b> with its toys while you are away, if you allow it. The menu sweeps them up.</td>
 </tr>
 </table>
@@ -54,7 +54,7 @@ Nearly all of it can be switched off in the settings, and much of it has a slide
 <table>
 <tr>
 <td width="50%" valign="top"><img src="docs/washing.gif" width="100%" alt="The cat licks its paw, ear, chest, back, legs, belly and tail, turning every way"><br><b>Washes</b> all over: paw, ear, chest, back, legs, belly and tail.</td>
-<td width="50%" valign="top"><img src="docs/sleep.gif" width="100%" alt="The cat kneads its bed, sleeps with a night cap and enjoys being petted meanwhile"><br><b>Sleeps.</b> It kneads its bed first, and wears a cap at night. Petting does not wake it; three quick clicks do.</td>
+<td width="50%" valign="top"><img src="docs/sleep.gif" width="100%" alt="The cat turns round on the spot, lies down, sleeps with a night cap and enjoys being petted meanwhile"><br><b>Sleeps.</b> It turns round on the spot, curls up and watches you for a while first, and wears a cap at night. A sound makes it look up, music gets it on its feet. Petting does not wake it; three quick clicks do.</td>
 </tr>
 <tr>
 <td width="50%" valign="top"><img src="docs/focus.gif" width="100%" alt="The cat sleeps in its house while somebody writes; at 10:25 it comes and calls"><br><b>Lets you focus.</b> It goes home and sleeps while you work, and calls you when it is time for a break.</td>
@@ -79,6 +79,10 @@ Take the newest file from [Releases](https://github.com/b-simjoo/pixelpet/releas
 
 Nothing is signed by a known publisher, so Windows and macOS ask before the first start. On Windows: "More info", then "Run anyway".
 On Linux the cat knows your windows only on KDE Plasma 6 with Wayland.
+
+**New versions.** The cat asks GitHub once a day and tells you once when there is one. Under General in the settings you download the file that fits your
+system, checked against GitHub's checksum, and are told how to install it. Nothing is downloaded by itself, and "Look for new versions" switches the asking off.
+Version 2.0 does not have this yet.
 
 Starting it a second time opens the settings. They are also in the menu: right-click the cat or its tray icon.
 
@@ -160,7 +164,7 @@ The cat tells the browsers it finds where its helper is; after installing anothe
 
 ## Privacy
 
-Everything stays on your computer. Music is listened to only for its beat, from what the computer plays, never the microphone. For
+Everything the cat sees and hears stays on your computer. The only thing it asks the internet is whether there is a new version, and you can switch that off. What the computer plays is listened to only for its beat and for when a sound begins, never the microphone. For
 typing, only that something was typed and where the caret is; the text is read only when the cat may eat a word, which is off by
 default. Password fields and terminals are left out. Web pages tell where their boxes are, never addresses, titles or text. More in
 [PRIVACY.md](PRIVACY.md).

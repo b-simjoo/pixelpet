@@ -541,9 +541,10 @@ def sleep():
     s.time = "23:40"
     b.night = True
     s.run(.6)
-    b.curl, b.nap_for = False, 60
-    b.enter("knead", 2.6)
-    s.run(4.4)
+    b.curl, b.nap_for, b.cursor_still = False, 60, 99
+    b._settle_down()
+    s.run(20, until=lambda: b.state == "sleep")
+    s.run(1.5)
     s.run(.6, to=(214, 142))
     last = [0]
 

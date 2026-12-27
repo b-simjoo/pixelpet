@@ -39,6 +39,16 @@ assert web.corner([0, 85, 1280, 715], [1280, 800], [1280, 800]) == (0, 85)
 assert web.corner([26, 108, 948, 503], [1000, 640], [948, 588]) == (0, 85)
 assert web.corner([26, 108, 948, 440], [1000, 640], [948, 588]) == (0, 85)      # a bar below the page
 assert web.corner([0, 0, 948, 503], [948, 503], [948, 588]) == (0, 85)          # resistFingerprinting
+# a page that moves was scrolled, if the pointer is over it
+w, b, link, k = scene(window("ff", [100, 100, 1000, 700]))
+for at, n in (((5, 5), 0), ((500, 500), 4)):
+    w.cursor, b.scrolls = at, []
+    for i in range(5):
+        link.heard(k, page([[7, 50, 400 - 60 * i, 200, 90]], scroll=60 * i))
+    link.heard(k, page([[7, 50, 160, 200, 90]], scroll=240))
+    link.heard(k, page([[7, 50, 400, 200, 90]]))
+    b.scrolls = b.scrolls[:-1]
+    assert len(b.scrolls) == n, b.scrolls
 # which window: only an active browser; then it keeps its page behind others
 ff, other = window("ff", [100, 100, 1000, 700]), window("ed", [100, 0, 900, 900], "code")
 w, b, link, k = scene({**ff, "active": False}, other)

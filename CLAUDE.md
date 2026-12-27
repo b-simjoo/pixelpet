@@ -12,7 +12,7 @@ A small pixel-art cat that lives on the user's windows. Runs on KDE Plasma
 
 ## Map
 - No Qt, all behaviour: `brain.py` with the mixins `mischief.py`, `clutter.py`, `play.py`, `touch.py`, `habits.py` (what makes it a cat), `focus.py` (timer and what the cat does about it); `world.py`, `swing.py`.
-- Drawing: `sprites.py`, `toys.py` (text grids, one letter is two screen pixels), `fine.py` (turns them into real pixels: round edges, light, fur), `voice.py` (sounds), `portal.py`, `ball.py`. Windows and settings: `pet.py`, `panel.py`, `customize.py`.
+- Drawing: `sprites.py`, `toys.py` (text grids, one letter is two screen pixels), `fine.py` (turns them into real pixels: round edges, light, fur), `voice.py` (sounds), `portal.py`, `ball.py`. Windows and settings: `pet.py`, `panel.py`, `customize.py`, `update.py` (new versions).
 - `system/`: everything that depends on the desktop. `__init__.py` lists the interface; `linux.py`, `mac.py`, `windows.py`, and
   `controls.py` (what both can be asked from outside). Nothing outside `system/` may import D-Bus, gi, X11, PyObjC or win32.
 - `beat.py` (tempo tracking is portable, its `Listener` uses parec), `elements.py`, `idle.py`, `xshape.py`, `bridge.js`, `ripple/` serve Linux.
@@ -29,13 +29,26 @@ A small pixel-art cat that lives on the user's windows. Runs on KDE Plasma
 A setting is a key in `DEFAULTS` (`pet.py`), a row in `panel.py`, and a line in `Pet.apply`. How often or how much: `levels`, 1 to 5,
 read with `Brain.much`. Code asks `Pet.wants(key)`, never `settings[key]`: focus switches things off for a while (`PAUSED`).
 
+## Updates
+`update.py` asks GitHub's `releases/latest` a minute after the start and then daily (`updates`), and downloads on a click; it never starts or installs anything by itself. `system.package()` says
+which file fits the way the pet was installed: a file renamed in a build script must be renamed there, too. A release without our file (macOS comes later) is not announced. The file must have the
+size and `digest` that GitHub names. `told` keeps it to one message for each version, never during focus or a full screen. `PRIVACY.md` says what the request tells: nothing.
+- [ ] macOS and Windows: `launch`, `reveal`, and `https` in `--tell status` of the built programs (`smoke.py` looks)
+
 ## Movement
 - Never vertically up a wall: it jumps. `jump()` gets ready (`ready`: crouch, aim, stretch), `_leap()` flies. A jump goes wrong now and
   then (`clumsy`), and always when the window it aims at closes or moves meanwhile (`flop`): then it falls, whatever "roam" says.
 - Portals: the eyes glow, the portals open, then the cat walks through; `cut` and `twin` show each half where it is.
 - Hunting must keep working while it roams (`_prey_near` in `step`) and without being teased (`PROWL`): `tests/test_often.py`.
+- The ball bounces off the edges of windows and buttons by chance (`_meets` in `play.py`): after a hit rather a miss, and the other way round. What it
+  missed it flies past until it is clear of it (`front`); where it bounced it also comes to rest (`firm`). Floor and docks always stop it.
+- Under the wheel (`beg` in `mischief.py`, off at first): the user scrolls, the cat comes under the pointer, and the wheel pets it for `ENOUGH` seconds at most. A click, or the pointer moving off, sends it
+  away; while it hurries off (`off_until`) neither holds it up. `scrolled()` is told by `web.py` (the page moved), on Linux by `elements.py` (scroll bars; each notch is one message in Kate, Dolphin, Konsole),
+  on macOS by the time since the last scroll. Not noticed: VS Code on Linux and Windows, and on Windows everything but web pages (raw input would tell).
 - Washing (`wash` in `habits.py`, `_wash` in `sprites.py`). It goes over the whole body and turns meanwhile: front, side, back, lying (`BATH`), not always towards the user.
-- Petting a sleeping cat never wakes it; three quick clicks do.
+- After a good game or a fish (`wind_down` in `habits.py`) it washes, goes into its house or down to an edge, and sleeps a minute or two; a new ball ends that.
+- Petting a sleeping cat never wakes it; three quick clicks do. Before a nap it goes round on the spot, lies down and watches (`_settle_down`: `settle`). A sound of
+  the computer after a silence (`noises` in `beat.py`) makes it look up, less and less often; music makes it stretch and get up (`_listen`). Not while the user focuses.
 
 ## Falling
 With "roam" on the cat never drops by itself: `lose_ground` lets it stay in the air when a window goes, and it walks down to an edge (`_seat`).
@@ -45,7 +58,7 @@ Only what the user does (dropping, throwing, a hunt or game that ends in the air
 `python3 tests/run.py [name ...]` runs `tests/test_*.py`, each a plain script, several at a time. `test_mac.py` and `test_hands.py` use stand-ins for Apple's frameworks and prove nothing about macOS.
 
 `.github/workflows/build.yml` runs them on Linux, builds everything for all systems, installs and starts it (`tests/smoke.py`, `tests/install.sh` in
-containers, `tests/setup_windows.py`), and makes a release from a tag `v*`, which must be `VERSION` in `build_mac.py`; its text is
+containers, `tests/setup_windows.py`), and makes a release from a tag `v*`, which must be `VERSION` in `version.py`; its text is
 `.github/release.md` (write what is new there first). The file for macOS comes after the release, when GitHub has a Mac free.
 
 ## Packages
@@ -91,6 +104,7 @@ terminals, password managers or VS Code (which has its extension). Keep it that 
 - [ ] caret in TextEdit, Notes, Safari, Firefox; nothing in password fields and terminals; CPU while typing
 - [ ] eating a word deletes exactly that word, also with Persian and emoji, and undo brings it back
 - [ ] controls: boxes sit on the real buttons
+- [ ] `beg`: `Access.feel_wheel` notices scrolling without a permission, and the next scroll goes to the cat under the pointer
 ### Trackpad (`touch.py`): two fingers over the cat or the ball
 Never tried on Linux: no trackpad there. Qt's xcb gives wheels no phase, so scrolling pets the cat as before and does not
 move the ball; pinch and turn may arrive as Qt gestures.

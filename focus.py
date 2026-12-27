@@ -113,6 +113,9 @@ class Attend:
                 self.enter("sit", 2)
             elif self._run(*self._door(), 200, dt) or self.left <= 0:
                 self.go_home()
+                if self.tired:                       # straight to bed
+                    self.tired = []
+                    self._home("nap", self._nap_time())
             return True
         if not self.calling:
             if self.state == "call":

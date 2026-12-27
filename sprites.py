@@ -539,10 +539,10 @@ def cat(pose, frame=0, eyes="open", bob=0, phones=False, facing=1, turn=0):
             _grid(img, ["KOOK", "KCCK", ".KK."], x, 12)
         _head(img, 8, 3, eyes, phones)
         _grid(img, [".KKK.", "KOOOK", "KOSOK", "KOOOK", "KOSOK", "KOOOK"], 11, 0)  # the pinched skin
-    elif pose == "sleep":
+    elif pose in ("sleep", "rest"):          # rest: the same with open eyes
         _grid(img, LOAF, 4, 20)
         _tail(img, [(4, 24), (5, 24), (6, 24), (7, 24)])
-        _head(img, 12, 14 + frame % 2, "closed", phones)
+        _head(img, 12, 14 + frame % 2, "closed" if pose == "sleep" else eyes, phones)
     elif pose == "nuzzle":  # still asleep, but pressing its head into the hand and kneading the air
         _grid(img, LOAF, 4, 20)
         _tail(img, [(4, 24), (3, 24), (2, 23), (1, 22 - frame // 2 % 2), (1, 21 - 2 * (frame // 2 % 2))])
@@ -703,7 +703,7 @@ def sheet(path, scale=6):
         cat("groom", f) for f in range(2 * len(WASHED))] + [cat("rear", f) for f in (0, 1, 3)] + [cat("nuzzle", f, "happy") for f in range(2)] + [
         cat("sit", 0, "half"), cat("sit", 0, "meow")] + [cat("walk", f) for f in range(4)] + [
         cat("sit", 0), cat("sit", 1, "happy"), cat("sit", 0, "closed", 0, True),
-        cat("sit", 1, "happy", 2, True), cat("sleep"), cat("air", 0, "wide"),
+        cat("sit", 1, "happy", 2, True), cat("sleep"), cat("rest", 0, "1,-1"), cat("rest", 1, "half"), cat("ball", 0, "1,-1"), cat("air", 0, "wide"),
         cat("walk", 1, turn=-90), cat("walk", 1, facing=-1, turn=90),
         cat("crouch", 0, "wide"), cat("crouch", 1, "wide"), cat("hang", 0, "wide"), cat("hang", 1, "happy"),
         cat("scruff", 0), cat("scruff", 1, "closed"), cat("lounge", 0, "1,-1"), cat("lounge", 1, "happy", 1, True),

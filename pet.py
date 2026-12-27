@@ -41,6 +41,7 @@ from voice import VARIANTS, sound  # noqa: E402
 from focus import Focus, clean as clean_focus  # noqa: E402
 from habits import OPTIONS as HABITS  # noqa: E402
 from panel import Panel  # noqa: E402
+from update import Updates  # noqa: E402
 
 CONFIG = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config")) / "pixelpet.json"
 SCALE = 2
@@ -50,7 +51,8 @@ TAPS = 350                          # milliseconds between two taps with two fin
 PIVOT = H // 2                      # the cat can swing full circle around this point
 DEFAULTS = {"music": True, "hunt": True, "magic": True, "push": False, "web": True, "cap": True,
             **dict.fromkeys(MISCHIEF, False), "typist": True, **dict.fromkeys(GAMES, True), **dict.fromkeys(HABITS, True),
-            "purr": True, "meow": True, "volume": 30, "house": None, "look": {}, "levels": {}, "focus": {}}
+            "purr": True, "meow": True, "volume": 30, "house": None, "look": {}, "levels": {}, "focus": {},
+            "updates": True, "told": ""}        # told: the newer version that was announced last
 # what a spell of focus can switch off, see focus.py
 PAUSED = ("hunt", "push", "web", "music", *MISCHIEF, *GAMES, *HABITS)
 
@@ -383,7 +385,7 @@ class Pet(Figure):
         self.web_link = WebLink(self.world, self.brain)
         self.listener = None
         self.checked_house = False
-        self.watching = (False, False)
+        self.watching = (False, False, False)
         self.purrs = self.meows = False
         self.volume = 0.0           # of the purring just now
         self.last = time.monotonic()
@@ -400,6 +402,9 @@ class Pet(Figure):
         self.bridge.panel = self.open_panel
         self.bridge.music = lambda: self.listener and self.listener.report()
         self.brain.locked = system.screen_locked
+        self.updates = Updates(system.package()[0], self)
+        self.updates.timer.timeout.connect(self.tell_news)
+        self.updates.changed.connect(self.tell_news)
         self.build_menu()
 
     # --- settings ------------------------------------------------------------
@@ -423,6 +428,7 @@ class Pet(Figure):
         self.take = self.menu.addAction("", self.house.pick_up)
         self.away = self.menu.addAction("Put the house away", self.house.put_away)
         self.menu.addSeparator()
+        self.newer = self.menu.addAction("", self.open_news)
         self.menu.addAction("Settings…", self.open_panel)
         self.menu.addAction("Quit", QApplication.quit)
         self.menu.aboutToShow.connect(self.describe)
@@ -433,6 +439,8 @@ class Pet(Figure):
         self.tray.setContextMenu(self.menu)
         self.tray.activated.connect(
             lambda why: system.TRAY_OPENS_PANEL and why == QSystemTrayIcon.ActivationReason.Trigger and self.open_panel())
+        self.tray.messageClicked.connect(lambda: self.news_shown and self.open_news())
+        self.news_shown = False     # is the last message about a new version?
         self.tray.show()
 
     def dress(self, look):
@@ -448,6 +456,22 @@ class Pet(Figure):
             self.panel = Panel(self)
         self.panel.show()
         system.bring_up(self.panel)
+
+    def open_news(self):
+        self.open_panel()
+        self.panel.open_page("general")
+
+    def tell_news(self):
+        """Once for each new version, and never into somebody's work or film."""
+        new = self.updates.ready
+        if not new or new == self.settings["told"]:
+            return
+        if self.panel and self.panel.isVisible() and self.panel.on_page("general"):
+            self.save("told", new)
+        elif self.updates.on and self.focus.phase != "focus" and not self.brain.idle and not self.world.busy():
+            self.save("told", new)
+            self.news_shown = True
+            self.tray.showMessage(f"PixelPet {new} is out", "Click here, or open the settings, to download it.", self.tray.icon(), 8000)
 
     def new_look(self, look):
         self.dress(look)
@@ -477,6 +501,8 @@ class Pet(Figure):
         self.spell.setVisible(self.settings["magic"])
         self.take.setText("Move the house" if self.brain.house else "Place a house")
         self.away.setVisible(self.brain.house is not None)
+        self.newer.setVisible(self.updates.ready is not None)
+        self.newer.setText(f"PixelPet {self.updates.ready} is out…")
 
     def focus_text(self):
         """The timer in words, or None."""
@@ -509,7 +535,7 @@ class Pet(Figure):
     def reset(self):
         """Everything as on the first day, except the looks and the house."""
         for key, value in DEFAULTS.items():
-            if key not in ("look", "house"):
+            if key not in ("look", "house", "told"):
                 self.settings[key] = value
         self.settings["focus"] = self.focus.set = clean_focus(None)
         self.settings["levels"] = {}
@@ -549,6 +575,7 @@ class Pet(Figure):
                 "over": ("Break is over", "Put the cat into its house to start the next round." if b.house
                          else "Start the next round from the cat's menu.")}.get(new)
         if text and how["notify"]:
+            self.news_shown = False
             self.tray.showMessage(*text, self.tray.icon(), 8000)
         if new == "over" and b.grounded and not self.world.busy():
             b.say("trill")
@@ -594,9 +621,9 @@ class Pet(Figure):
             self.brain.ways[key] = on
         elif key in MISCHIEF:
             self.brain.may[key] = on
-            if key in ("elements", "typing", "eat", "typist"):
+            if key in ("elements", "typing", "eat", "typist", "beg"):
                 may = self.brain.may
-                need = may["elements"], may["typing"] or may["eat"] or may["typist"]
+                need = may["elements"], may["typing"] or may["eat"] or may["typist"], may["beg"]
                 if need != self.watching:
                     self.watching = need
                     self.access.use(*need)
@@ -606,6 +633,8 @@ class Pet(Figure):
             self.purrs = on
         elif key == "meow":
             self.meows = on
+        elif key == "updates":
+            self.updates.use(on)
         elif key == "music":
             if self.listener:
                 self.listener.stop()
@@ -647,6 +676,7 @@ class Pet(Figure):
 
     def end(self):
         self.timer.stop()
+        self.updates.stop()
         self.idle.stop()
         self.editor_link.stop()
         self.web_link.stop()
@@ -690,6 +720,7 @@ class Pet(Figure):
         b = self.brain
         b.night = self.settings["cap"] and not 6 <= time.localtime().tm_hour < 23
         b.beat = self.listener.state() if self.listener else None
+        b.noise = self.listener.tracker.noises if self.listener else 0
         self.tick_focus(now)
         b.step(dt)
         hanging = b.state in ("pounce", "hang", "drag")

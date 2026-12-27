@@ -7,8 +7,8 @@ from world import World
 
 
 # the amounts: more of a prank at a higher level, none when it is off
-def pranks(key, state, level, **win):
-    random.seed(11); n = 0
+def pranks(key, state, level, seed=11, **win):
+    random.seed(seed); n = 0
     w = World(); g = [500, 300, 700, 780 if key == "push" else 500]
     w.update({"w": [dict(id="q", pid=3, g=g, cg=g, kind="win", full=False, active=True, movable=True, **win)],
               "s": [[0, 0, 1920, 1080]], "c": [5, 5]})
@@ -25,14 +25,19 @@ def pranks(key, state, level, **win):
 KINDS = (("tug", "tug", {}), ("shrink", "yank", {"max": True}), ("roam", "roam", {}), ("push", "push", {}))
 
 
-def levels(kind):
-    key, state, more = kind
-    return key, [pranks(key, state, level, **more) for level in (0, 1, 3, 5)]
+def hour(job):
+    (key, state, more), level, seed = job
+    return pranks(key, state, level, seed, **more)
 
 
 if __name__ == "__main__":
     with ProcessPoolExecutor(4) as pool:
-        for key, counts in pool.map(levels, KINDS):
+        # roaming differs least from level to level: one hour alone may come out the wrong way round
+        jobs = [(kind, level, seed) for kind in KINDS for level in (0, 1, 3, 5) for seed in ((11, 12, 13) if kind[0] == "roam" else (11,))]
+        done = list(zip(jobs, pool.map(hour, jobs)))
+        for kind in KINDS:
+            key = kind[0]
+            counts = [sum(n for job, n in done if job[:2] == (kind, level)) for level in (0, 1, 3, 5)]
             print("per hour at levels off, 1, 3, 5:", key, counts)
             assert counts[0] == 0 and counts[1] < counts[2] < counts[3], (key, counts)
     print("ok")

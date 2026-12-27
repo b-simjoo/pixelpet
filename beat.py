@@ -31,6 +31,8 @@ class BeatTracker:
         self.bands /= self.bands.sum(1, keepdims=True)
         self.weights = np.array([2, 2, 2, 1.5, 1, 1, 1, 1, 1, 1.0])
         self.lags = np.arange(int(60 * FPS / BPM_MAX), int(60 * FPS / BPM_MIN) + 2)
+        self.noises = 0         # how often something began to sound after a silence
+        self.heard_at = -99.0
         self.reset()
 
     def reset(self):
@@ -62,6 +64,9 @@ class BeatTracker:
             frame = data[i * HOP:i * HOP + WIN]
             rms = float(np.sqrt(np.mean(frame ** 2)))
             self.quiet = self.quiet + 1 if rms < 0.0008 else 0
+            if rms > 0.003:
+                self.noises += now - self.heard_at > 1
+                self.heard_at = now
             # log compression relative to loudness, so the volume knob does not matter
             self.level = max(rms, self.level * 0.999, 1e-4)
             spec = np.abs(np.fft.rfft(frame * self.window)) / (self.level * WIN)

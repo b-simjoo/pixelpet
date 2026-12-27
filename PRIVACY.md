@@ -1,7 +1,7 @@
 # Privacy
 
-This is about PixelPet, the program, and its extensions for Firefox, Chrome and VS Code. In short: nothing leaves your computer. There is no server, no
-account, no statistics and no advertising.
+This is about PixelPet, the program, and its extensions for Firefox, Chrome and VS Code. In short: nothing about you or what you do leaves your computer.
+There is no server of ours, no account, no statistics and no advertising. The program asks GitHub whether there is a newer version, which you can switch off.
 
 ## The extension for Firefox and Chrome
 
@@ -30,8 +30,13 @@ default, it also tells the one word that was eaten, so that you can have it back
 
 ## The program
 
-It sees where windows are, whether you are there, and, if you switch it on, where buttons and the text caret are. Music is listened to only for its beat, from
-what the computer plays, never the microphone. Settings are kept in `~/.config/pixelpet.json`.
+It sees where windows are, whether you are there, and, if you switch it on, where buttons and the text caret are, and that something is being scrolled. What
+the computer plays is listened to only for its beat and for when a sound begins, so that the cat can nod or wake up; never the microphone. Settings are kept in `~/.config/pixelpet.json`.
+
+**New versions.** Once a day, and when you press "Check now", the program asks `api.github.com` for the newest release. The request says only that it comes from
+PixelPet: not which version you have, on what system, or who you are. As with every web page, GitHub sees your IP address
+([its privacy statement](https://docs.github.com/site-policy/privacy-policies/github-privacy-statement)). A new version is downloaded, from GitHub too, only when you press "Download". "Look for new versions" in the settings, under
+General, switches the daily question off. The extensions never ask.
 
 Limited use: what the Chrome extension receives is used only for what is described here, in line with the
 [Chrome Web Store User Data Policy](https://developer.chrome.com/docs/webstore/program-policies/limited-use), including its Limited Use requirements.

@@ -64,7 +64,7 @@ for seed in range(6):
     for _ in range(600): run(1); naps += b.napping
     assert naps > 420 and "roam" not in seen[3:], (naps, seen)
     w, b, run, seen = scene(False, seed); b.calm = "quiet"; run(30); seen.clear(); run(400)
-    assert set(seen) <= {"sit", "loaf", "sleep", "knead", "walk", "stretch", "groom"}, seen
+    assert set(seen) <= {"sit", "loaf", "sleep", "knead", "settle", "walk", "stretch", "groom"}, seen
     # a film: no calling over it
     w, b, run, seen = scene(False, seed); b.calling = True; w.update({"w": [dict(id="q", pid=3, g=[0, 0, 1920, 1080], cg=[0, 0, 1920, 1080], kind="win", full=True, active=True, movable=False)], "s": [[0, 0, 1920, 1080]], "c": [900, 500]})
     run(20); assert "call" not in seen

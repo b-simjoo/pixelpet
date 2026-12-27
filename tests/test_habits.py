@@ -76,6 +76,41 @@ assert len({sprites.cat("groom", f).constBits().asstring(52 * 52 * 4) for f in r
 b_ = scene(3)[1]; b_.wash(only=("tail",)); assert b_.bath[0][0] == "tail"
 w, b, run, log = scene(3); b.hunt = False; b.land(w.ledge("floor0", b.x))
 b.enter("sit", .1); b.sticky = ("paw", "ear"); assert run(20, until=lambda: b.state == "groom") and len(b.bath) == 2 and not b.sticky
+# before a nap: round on the spot, down, curled up, a last look at the user, and only then asleep
+def nap(seed, **more):
+    w, b, run, log = scene(seed, **more); b.hunt = b.ways["knead"] = False; b.land(w.ledge("floor0", b.x)); x = b.x; b._to_sleep(60); seen = []
+    def see(t):
+        w.cursor = (1200 + int(t) % 2 * 9, 700); q = b.look()
+        if b.state == "settle" and seen[-1:] != [(q["pose"], q["facing"])]: seen.append((q["pose"], q["facing"]))
+        if q["pose"] in ("rest", "ball") and b.state == "settle": eyes.add(q["eyes"])
+    eyes = set(); assert run(40, see, until=lambda: b.state == "sleep") and abs(b.x - x) < 30, (b.state, b.x)
+    return w, b, run, log, seen, eyes, see
+ends = set()
+for seed in range(20):
+    w, b, run, log, seen, eyes, see = nap(seed); poses = [p for p, _ in seen]
+    assert log[0] == "settle" and poses[:4] == ["walk", "rear", "walk", "sit"] and seen[0][1] == -seen[2][1] and poses[-2] == "lounge", seen
+    assert {"half", "closed"} < eyes and any("," in e for e in eyes) and b.look()["pose"] == ("ball" if b.curl else "sleep"), eyes; ends.add(poses[-1])
+assert ends == {"rest", "ball"}
+# a sound: it looks up and goes on sleeping, and gets used to it; music: it stretches and is awake
+w, b, run, log, *_, see = nap(3); b.left = 900; log.clear(); b.noise += 1; run(.2); assert b.state == "settle" and b.look()["eyes"] == "wide"
+assert run(20, see, until=lambda: b.state == "sleep") and set(log) == {"settle", "sleep"} and b.left > 800, (log, b.left)
+b.noise += 1; run(.2, see); assert b.state == "sleep"                        # too soon after the last one
+times = 0
+for _ in range(120):
+    was = b.state; b.left = 900 if was == "sleep" else b.left; b.noise += 1; run(5, see); times += was == "sleep" and b.state == "settle"
+assert 2 <= times <= 5, times
+def song(b, on): b.beat = (120, .5, .5) if on else None
+for home in (False, True):
+    w, b, run, log, *_, see = nap(4)
+    if home: b.house = (600, 900); b.go_home(); b._home("nap", 300)
+    b.left = 300; song(b, True); run(1); assert b.napping; run(1); assert not b.napping and b.look()["pose"] == "stretch", b.state
+    run(3); assert b.state not in ("sleep", "settle", "stretch") and not b.napping, b.state
+    b.enter("sleep", 300); song(b, False); run(5, see); song(b, True); run(5, see); assert b.state == "sleep"       # the next song of the same music
+    song(b, False); run(20, see); song(b, True); run(3, see); assert b.state != "sleep"
+w, b, run, log, *_, see = nap(5); b.house = (600, 900); b.go_home(); b._home("nap", 300); w.cursor = (5, 5); run(60); b.noise += 1; run(1)
+assert b.mood == "lounge" and b.state == "home"; run(20); assert b.mood == "nap"
+w, b, run, log, *_, see = nap(6); b.left = 300; b.calm = "sleep"; b.noise += 1; song(b, True); run(5, see); assert b.state == "sleep"      # not while the user concentrates
+w, b, run, log, *_, see = nap(6); b.left = 300; b.stroke(); b.noise += 1; run(.5, see); assert b.state == "sleep"      # nor from under a hand
 # after rubbing against the pointer it sometimes turns round, tail up
 def rubbed(seed):
     w, b, run, log = scene(seed); b.hunt = False; b.land(w.ledge("floor0", b.x)); b.enter("bunt", 1); poses = set()

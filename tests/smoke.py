@@ -21,6 +21,12 @@ def tell(word):
     return subprocess.run([program, "--tell", word], env=env, timeout=30).returncode
 
 
+def status():
+    """In words; a program without a console may have none."""
+    said = subprocess.run([program, "--tell", "status"], env=env, timeout=30, capture_output=True, text=True).stdout.strip()
+    return json.loads(said) if said else {}
+
+
 try:
     end = time.monotonic() + 60
     while tell("status"):
@@ -28,6 +34,10 @@ try:
         assert time.monotonic() < end, "does not answer"
         time.sleep(1)
     time.sleep(5)
+    now = status()
+    print("version", now.get("version"), "https", now.get("https"))
+    if not program.startswith("/usr/"):            # what we built must bring all that asking for updates needs
+        assert now.get("https", True), "cannot speak https"
     assert pet.poll() is None, f"ended with {pet.returncode}"
     again = subprocess.run([program], env=env, timeout=30).returncode
     assert again == 1, f"a second start ended with {again}"

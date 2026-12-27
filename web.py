@@ -140,6 +140,8 @@ class WebLink(QObject):
         self.world.web = {"owner": win["id"], "view": (ox, oy, *view[2:]), "scroll": scroll,
                           "moved": drift(self.world.web, boxes, scroll), "boxes": boxes,
                           "video": video and (video[0] + ox, video[1] + oy, *video[2:])}
+        if self.world.web["moved"]:
+            self.brain.scrolled(win)
         self.world.rebuild()
 
     def flush(self):

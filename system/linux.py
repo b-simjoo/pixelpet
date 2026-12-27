@@ -7,19 +7,19 @@ import sys
 import time
 from pathlib import Path
 
-from PyQt6.QtCore import QCoreApplication, QObject, QProcess, QTimer, pyqtClassInfo, pyqtSlot
-from PyQt6.QtDBus import QDBusConnection, QDBusInterface, QDBusMessage, QDBusVariant
+from PyQt6.QtCore import QCoreApplication, QMetaType, QObject, QProcess, QProcessEnvironment, QTimer, QUrl, pyqtClassInfo, pyqtSlot
+from PyQt6.QtDBus import QDBusArgument, QDBusConnection, QDBusInterface, QDBusMessage, QDBusVariant
 
 from beat import Listener
 from idle import Idle
-from system.controls import Controls
+from system.controls import Controls, source
 from system.linux_sound import Voice
 from xshape import set_clickable
 
 __all__ = ["prepare", "ready", "Bridge", "adopt", "set_clickable", "bring_up", "Access", "Listener", "Idle",
            "screen_locked", "load_ripple", "unload_ripple", "autostart_on", "set_autostart", "tell",
            "permission", "ask_permission", "CAN_ASK", "MISSING", "NOTES", "TRAY_OPENS_PANEL",
-           "overhear", "hum", "cry", "TAPS_CLICK"]
+           "overhear", "hum", "cry", "TAPS_CLICK", "package", "launch", "reveal"]
 
 HERE = Path(__file__).resolve().parent.parent
 SERVICE = "io.github.pixelpet"
@@ -170,10 +170,10 @@ class Access(QObject):
         return QDBusInterface("org.a11y.Bus", "/org/a11y/bus", "org.freedesktop.DBus.Properties",
                               QDBusConnection.sessionBus())
 
-    def use(self, boxes, typing):
+    def use(self, boxes, typing, scroll=False):
         self.stop()
         self.boxes = boxes
-        if not (boxes or typing):
+        if not (boxes or typing or scroll):
             return
         reply = self._status().call("Get", "org.a11y.Status", "IsEnabled").arguments()
         if reply and reply[0] is False:  # apps expose their controls only while this is on
@@ -185,6 +185,8 @@ class Access(QObject):
         self.proc.start("python3" if FROZEN else sys.executable, [str(HERE / "elements.py")])
         if typing:
             self.send(watch=True)
+        if scroll:
+            self.send(scroll=True)
         if boxes:
             self.timer.start()
 
@@ -226,6 +228,10 @@ class Access(QObject):
                 if win and win["pid"] == data["pid"]:
                     x, y, h = data["caret"]
                     self.brain.typed((win["cg"][0] + x, win["cg"][1] + y, h))
+            elif "scroll" in data:
+                win = self.world.window(self.world.top_at(*self.world.cursor))
+                if win and win["pid"] == data["scroll"]:
+                    self.brain.scrolled(win)
             elif data.get("ate"):
                 self.eaten = data["ate"]
                 self.brain.ate()
@@ -262,6 +268,40 @@ def set_autostart(on):
                              f'Exec={_command()}\nX-KDE-autostart-after=panel\n')
     else:
         AUTOSTART.unlink(missing_ok=True)
+
+
+def package():
+    again = "\nAfter that, quit the cat and start it again."
+    if FROZEN:
+        return (f"PixelPet-{{}}-{os.uname().machine}.AppImage", "Quit the cat, then start this file and delete the old one. "
+                "If the cat starts after login, switch that off and on again in the new one.", False)
+    if HERE != Path("/usr/share/pixelpet"):
+        return source(HERE)
+    if Path("/var/lib/dpkg/info/pixelpet.list").exists():
+        return "pixelpet_{}_all.deb", "Or in a terminal: sudo apt install {file}" + again, True
+    if any(Path("/var/lib/pacman/local").glob("pixelpet-*")):
+        return "pixelpet-{}-1-any.pkg.tar.zst", "In a terminal: sudo pacman -U {file}" + again, False
+    how = "zypper install --allow-unsigned-rpm" if shutil.which("zypper") else "dnf install"
+    return "pixelpet-{}-1.noarch.rpm", f"In a terminal: sudo {how} {{file}}" + again, False
+
+
+def launch(what):
+    env = QProcessEnvironment.systemEnvironment()
+    env.remove("QT_QPA_PLATFORM")                   # ours, see prepare(): no business of other programs
+    opener = QProcess()
+    opener.setProcessEnvironment(env)
+    opener.setProgram("xdg-open")
+    opener.setArguments([str(what)])
+    opener.startDetached()
+
+
+def reveal(path):
+    """In the file manager, with the file marked."""
+    files = QDBusInterface("org.freedesktop.FileManager1", "/org/freedesktop/FileManager1", "org.freedesktop.FileManager1", QDBusConnection.sessionBus())
+    shown = files.call("ShowItems", QDBusArgument([QUrl.fromLocalFile(str(path)).toString(QUrl.ComponentFormattingOption.FullyEncoded)],
+                                                  QMetaType.Type.QStringList.value), "")
+    if shown.type() == QDBusMessage.MessageType.ErrorMessage:
+        launch(path.parent)
 
 
 def _scripting(name, *args):

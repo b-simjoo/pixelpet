@@ -13,9 +13,11 @@ import tempfile
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-NAME, IDENT, VERSION = "PixelPet", "io.github.pixelpet", "2.0"
+NAME, IDENT = "PixelPet", "io.github.pixelpet"
 APP = HERE / "dist" / f"{NAME}.app"
 sys.path.insert(0, str(HERE))
+
+from version import VERSION  # noqa: E402
 
 
 def tiles(sizes):

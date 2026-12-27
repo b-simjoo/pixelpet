@@ -118,5 +118,15 @@ for seed in range(12):
     wrong.append((bool(t.locked), round(t.confidence, 2)))
 print("speech variants:", wrong)
 bad += sum(w[0] for w in wrong) > 1
+# sounds that begin after a silence, for the sleeping cat: three beeps, then talk without a long pause counts once; hiss never
+t, x = BeatTracker(), np.zeros(n); tone = .05 * np.sin(np.arange(RATE // 5) * .2)
+for at in (2, 5, 8): x[at * RATE:at * RATE + len(tone)] = tone
+for at in np.arange(11, 16, .5): x[int(at * RATE):int(at * RATE) + len(tone)] = tone
+heard = []
+for i in range(0, n, 512):
+    t.feed(x[i:i + 512], 100 + (i + 512) / RATE)
+    if t.noises > len(heard): heard.append(round(i / RATE))
+t = BeatTracker(); [t.feed(rng.normal(0, .0005, 512), i * 512 / RATE) for i in range(400)]
+print("sounds heard at", heard, "in hiss:", t.noises); bad += heard != [2, 5, 8, 11] or t.noises > 0
 print("FAILED" if bad else "all good", bad)
 raise SystemExit(bool(bad))

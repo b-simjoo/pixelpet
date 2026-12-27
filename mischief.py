@@ -9,11 +9,14 @@ from world import Ledge
 
 GATE = 34                # the middle of a portal is this far above the feet of who walks through
 
-MISSIONS = ("roam", "yank", "tug", "block", "movie", "typist")
-OPTIONS = ("roam", "shrink", "tug", "typing", "eat", "elements", "clutter", "typist")
+MISSIONS = ("roam", "yank", "tug", "block", "movie", "typist", "beg")
+OPTIONS = ("roam", "shrink", "tug", "typing", "eat", "elements", "clutter", "typist", "beg")
 AMOUNTS = (0.25, 0.5, 1.0, 2.0, 4.0)   # how much naughtier than normal, for levels 1 to 5
 PAUSE = {"shrink": (120, 300), "tug": (50, 130),
-         "typist": (60, 180)}  # seconds, at the normal level
+         "typist": (60, 180), "beg": (150, 400)}  # seconds, at the normal level
+SCROLLS, SCROLL_FOR = 4, 0.7     # so many moves of the wheel over so many seconds are scrolling
+UNDER = 26               # the pointer is this far above the feet of a cat that wants to be petted
+ENOUGH = 9               # seconds of petting it steals from somebody who wanted to scroll
 
 
 class Mischief:
@@ -31,6 +34,9 @@ class Mischief:
         self.want_bite = False     # ask for the word before the caret
         self.chomped = -9.0
         self.stuck = 0.0
+        self.scrolls = []          # when the user scrolled lately
+        self.begged = None         # under the wheel, or on its way there: since when, or since when it is petted
+        self.off_until = -9.0      # it hurries out of the way: neither wheel nor click hold it up
         self.web = True            # allowed to live in web pages
         self.movie_rest = 0.0      # seconds before watching the next film
         self.ed_open = False       # the VS Code extension is connected
@@ -58,6 +64,11 @@ class Mischief:
     def ed_typed(self):
         self.ed_keys = [k for k in self.ed_keys if self.clock - k < 3] + [self.clock]
         self.pressed()
+
+    def scrolled(self, win):
+        """What lies in this window was scrolled. It counts if the pointer is there, and somebody holds it."""
+        if win and self.cursor_still < 60 and self.w.top_at(*self.w.cursor) == win["id"]:
+            self.scrolls = [t for t in self.scrolls if self.clock - t < 3] + [self.clock]
 
     def ate(self):
         self.emit("heart")
@@ -113,6 +124,41 @@ class Mischief:
         spots = [right + 32 if right + 64 < s[0] + s[2] else right - 44, left - 32 if left - 64 > s[0] else left + 44]
         spot = spots[0] if abs(spots[0] - text) > 130 else spots[1]
         return win["id"], spot - x, level - y, text - x
+
+    # --- under the wheel ---------------------------------------------------------------
+    def _want_wheel(self):
+        """The user scrolls: why not pet the cat instead?"""
+        s = self.scrolls
+        if (not self.may["beg"] or self.pause["beg"] or len(s) < SCROLLS or self.clock - s[-1] > 0.6 or s[-1] - s[0] < SCROLL_FOR
+                or self.portals or self.shooed or self.w.busy() or self._prey_distance() < 60 or self.busy_typing(3)
+                or self.state not in ("sit", "walk", "look", "loaf", "roam", "groom")):
+            return False
+        self.pause["beg"] = random.uniform(*PAUSE["beg"])
+        self.begged = self.clock
+        self.leave_alone()
+        self._go(("beg",), quick=True)
+        return True
+
+    @property
+    def scrolled_over(self):
+        """The wheel over the cat was meant for the page: it takes that for petting, however rude."""
+        return self.begged is not None or self.clock < self.off_until
+
+    def _sated(self):
+        """True when it leaves the place under the wheel, which it has had for long enough."""
+        if self.begged is None:
+            return False
+        if self.state not in ("petted", "happy", "beg", "roam") or self.state == "roam" and self.mission[0] != "beg":
+            self.begged = None                     # something else came up
+        elif self.state in ("petted", "happy") and (self.left <= 0 or self.clock - self.begged > ENOUGH or self._prey_distance() > 70):
+            self._off_the_wheel()
+            return True
+        return False
+
+    def _off_the_wheel(self):
+        self.begged, self.off_until = None, self.clock + 1.5
+        self.pause["beg"] = max(self.pause["beg"], PAUSE["beg"][0])
+        self._go(self._seat(clear=150)) if self.may["roam"] else self.fall(random.choice((-120, 120)), -160)
 
     def _typing_now(self):
         return len(self.keys) >= 6 and self.clock - self.keys[-1] < 1.5
@@ -239,12 +285,12 @@ class Mischief:
             return self._go(self._spot())
         self._go(self._seat()) if self.may["roam"] else self.fall()
 
-    def _seat(self):
-        """A place on some edge nearby to walk to and settle on."""
+    def _seat(self, clear=0):
+        """A place on some edge nearby to walk to and settle on, at least so far from the pointer."""
         near = []
         for p in self.w.ledges:
             x = max(p.x0 + 10, min(p.x1 - 10, self.x + random.uniform(-150, 150)))
-            if p.x1 - p.x0 > 40 and p.y >= self.w.screen_at(x, p.y)[1] + 40:
+            if p.x1 - p.x0 > 40 and p.y >= self.w.screen_at(x, p.y)[1] + 40 and math.dist((x, p.y - 25), self.w.cursor) >= clear:
                 near.append((math.dist((x, p.y), (self.x, self.y)), p.id, x))
         return ("seat", *random.choice(sorted(near)[:3])[1:]) if near else self._spot()
 
@@ -279,6 +325,10 @@ class Mischief:
             cx, cy = self.w.cursor
             side = -1 if self.x < cx else 1
             return cx + side * 130, cy + 60
+        if kind == "beg":
+            if self.state == "beg":
+                return self.x, self.y
+            return (self.w.cursor[0], self.w.cursor[1] + UNDER) if self.clock - self.scrolls[-1] < 6 else None
         if kind == "typist":
             win = self.w.window(self.mission[1])
             if not win or not win["active"]:
@@ -309,6 +359,8 @@ class Mischief:
         return (x - 20 if self.mission[2] < 0 else x + w + 20), y + 42
 
     def _finish(self):
+        if self.mission[0] == "beg":
+            return self._off_the_wheel()
         if self.mission[0] == "type":
             self.block_rest = random.uniform(90, 240)
         elif self.mission[0] == "movie":
@@ -333,7 +385,9 @@ class Mischief:
             d = math.hypot(dx, dy)
             if kind == "prowl" and self._prey_distance() < 170:
                 return self._stalk_now() if self.cursor_still < 5 else self.enter("look", 3)
-            step = {"spot": 60 * self.pace, "seat": 60 * self.pace, "type": 300, "prowl": 150}.get(kind, 170) * dt
+            step = {"spot": 60 * self.pace, "seat": 60 * self.pace, "type": 300, "prowl": 150, "beg": 260}.get(kind, 170) * dt
+            if self.clock < self.off_until:
+                step = 260 * dt
             if abs(dx) > 3:
                 self.facing = 1 if dx > 0 else -1
             if d > step:
@@ -358,11 +412,17 @@ class Mischief:
             elif kind == "typist":
                 self.facing = 1 if self.mission[4] > self.mission[2] else -1
                 self.enter("typist", random.uniform(25, 60) * self.much("typist") ** 0.5)
+            elif kind == "beg":
+                self.say("mew")
+                self.enter("beg", random.uniform(5, 8))
             elif kind == "shrink":
                 self.enter("yank", 1.5)
             else:
                 self.facing = -self.mission[2]       # teeth in the window, walking backwards
                 self.enter("tug", random.uniform(2, 5) * self.much("tug") ** 0.5)
+        elif self.state == "beg":
+            if self.left <= 0 or self._prey_distance() > 60:
+                self._finish()
         elif self.state == "movie":
             self.x, self.y = aim
             box = self.w.video()

@@ -1,8 +1,11 @@
 """The settings window: pages on the left, one row per setting. Everything counts and is saved at once."""
+import shlex
+import time
+
 from PyQt6.QtCore import QSize, Qt, QTimer
 from PyQt6.QtGui import QColor, QIcon, QPixmap
 from PyQt6.QtWidgets import (QCheckBox, QComboBox, QFrame, QGridLayout, QHBoxLayout, QLabel, QListWidget, QListWidgetItem,
-                             QMessageBox, QPushButton, QScrollArea, QSlider, QSpinBox, QStackedWidget, QVBoxLayout, QWidget)
+                             QMessageBox, QProgressBar, QPushButton, QScrollArea, QSlider, QSpinBox, QStackedWidget, QVBoxLayout, QWidget)
 
 import fine
 import sprites
@@ -13,6 +16,7 @@ from focus import LIMITS
 from habits import WASH, ZOOM
 from mischief import AMOUNTS, PAUSE
 from play import INVITE
+from version import VERSION
 
 NAMES = ("Very rarely", "Rarely", "Normal", "Often", "Very often")
 SPEEDS = ("Very slow", "Slow", "Normal", "Fast", "Very fast")
@@ -43,16 +47,20 @@ PRANKS = [
     ("push", "Push windows", "Leans against the side of a window.", ()),
     ("tug", "Drag windows", "Pulls them about with its teeth.", PAUSE["tug"]),
     ("shrink", "Shrink maximised windows", "Hangs on the title bar until the window comes down.", PAUSE["shrink"]),
+    ("beg", "Get under the wheel", "Comes under the pointer while you scroll, to be petted instead. A click sends it away.", PAUSE["beg"]),
     ("clutter", "Make a mess while you are away", "Carries toys in until the screen is full.", ()),
 ]
 WORLD = [
     ("magic", "Portals", "Travels through portals that bend the picture around them.", (90, 240)),
     ("web", "Live in web pages", "Walks on pictures and headings and watches videos with you. Needs the extension for Firefox or Chrome.", None),
-    ("music", "Nod to music", "Puts on headphones and nods to the beat of whatever plays.", None),
+    ("music", "Nod to music", "Puts on headphones and nods to the beat of whatever plays. In its sleep a sound makes it look up, and music wakes it.", None),
 ]
 SOUNDS = [
     ("purr", "Purr", "While you pet it, also in its sleep.", None),
     ("meow", "Meow", "Mews, trills, yawns and all its other sounds.", None),
+]
+NEWS = [
+    ("updates", "Look for new versions", "Asks GitHub once a day which version is the newest, and tells you once. It downloads nothing by itself.", None),
 ]
 TITLES = {row[0]: row[1] for rows in (DAILY, PLAY, TYPING, PRANKS, WORLD) for row in rows}
 STYLE = """
@@ -174,6 +182,9 @@ class Panel(QWidget):
 
     def open_page(self, key):
         self.nav.setCurrentRow(self.names[key])
+
+    def on_page(self, key):
+        return self.pages.currentIndex() == self.names[key]
 
     def rows(self, page, rows):
         for key, title, about, span in rows:
@@ -339,6 +350,7 @@ class Panel(QWidget):
         auto.setChecked(system.autostart_on())
         auto.toggled.connect(system.set_autostart)
         page.addWidget(auto)
+        self.update_rows(page)
         page.addWidget(QLabel("House", objectName="head"))
         page.addWidget(faint("The cat naps there. After “Move”, it hangs on the pointer until you click. Later, drag it by its roof."))
         row = QHBoxLayout()
@@ -354,6 +366,74 @@ class Panel(QWidget):
         reset.clicked.connect(self.reset)
         page.addWidget(faint("Looks and house stay as they are."))
         page.addWidget(reset, 0, Qt.AlignmentFlag.AlignLeft)
+
+    def update_rows(self, page):
+        page.addWidget(QLabel("Updates", objectName="head"))
+        self.rows(page, NEWS)
+        news = self.pet.updates
+        self.news, self.advice, self.bar = QLabel(), faint(""), QProgressBar(textVisible=False)
+        self.advice.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        self.bar.setFixedHeight(8)
+        self.act, self.where, self.whats = QPushButton(), QPushButton("Show in folder"), QPushButton("What is new")
+        self.act.clicked.connect(self.next_step)
+        self.where.clicked.connect(lambda: system.reveal(news.file))
+        self.whats.clicked.connect(lambda: system.launch(news.page))
+        row = QHBoxLayout()
+        for button in (self.act, self.where, self.whats):
+            row.addWidget(button)
+        row.addStretch(1)
+        for w in (self.news, self.bar, self.advice):
+            page.addWidget(w)
+        page.addLayout(row)
+        news.changed.connect(self.show_news)
+        self.show_news()
+
+    def next_step(self):
+        """The one button that leads from asking to installing."""
+        news = self.pet.updates
+        if news.file and not news.file.exists():    # moved or deleted meanwhile
+            news.file = None
+        if news.loading:
+            news.cancel()
+        elif news.file and system.package()[2]:
+            system.launch(news.file)
+        elif news.ready and not news.file:
+            news.download()
+        else:
+            news.look()
+
+    def show_news(self):
+        news, (_, advice, opens) = self.pet.updates, system.package()
+        size = f"{max(news.release.size / 1e6, 0.1):.1f} MB" if news.ready else ""
+        step, busy = "Check now", False
+        if news.asking:
+            text, busy = "Asking GitHub…", True
+        elif news.loading:
+            text, step = f"Downloading PixelPet {news.newer}: {news.got / 1e6:.1f} of {size}", "Stop"
+        elif news.file:
+            text, step = f"PixelPet {news.newer} is in your downloads: {news.file.name}", "Install…" if opens else "Check again"
+        elif news.ready:
+            text, step = f"PixelPet {news.newer} is out. You have {VERSION}.", f"Download ({size})"
+        elif news.newer:
+            text = f"PixelPet {news.newer} is out, but the file for your system is not there yet."
+        elif news.looked:
+            text = f"PixelPet {VERSION} is the newest version. Looked at {time.strftime('%H:%M', time.localtime(news.looked))}."
+        else:
+            text = f"PixelPet {VERSION}"
+        if not news.possible():                    # Qt came without what https needs
+            busy, news_trouble = True, "Qt cannot speak https here. New versions are on the web page."
+        else:
+            news_trouble = news.trouble
+        self.news.setText(text)
+        self.act.setText(step)
+        self.act.setEnabled(not busy)
+        self.bar.setVisible(bool(news.loading))
+        self.bar.setRange(0, 1000)
+        self.bar.setValue(round(1000 * news.got / news.release.size) if news.ready else 0)
+        self.where.setVisible(bool(news.file) and not news.loading)
+        self.whats.setText("What is new" if news.newer else "All versions")
+        self.advice.setText(news_trouble or (advice.format(file=shlex.quote(str(news.file))) if news.file else ""))
+        self.advice.setVisible(bool(self.advice.text()))
 
     def reset(self):
         ask = QMessageBox.question(self, "PixelPet", "Reset all settings except looks and house?")

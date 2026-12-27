@@ -13,8 +13,9 @@ from PyQt6.QtCore import Qt  # noqa: E402
 
 scenes.round_corners = lambda *a: None              # the stores want square corners
 if sys.argv[1:] == ["icons"]:                       # in a process of its own: it makes its own QGuiApplication
-    for size, img in tiles((16, 32, 48, 128, 256)).items():
-        img.save(str(HERE.parent / ("vscode/icon.png" if size == 256 else f"firefox/icon-{size}.png")))
+    for size, img in tiles((16, 32, 48, 64, 128, 256)).items():
+        where = {64: "docs/store/icon-64.png", 256: "vscode/icon.png"}       # 64: only for the page at Mozilla
+        img.save(str(HERE.parent / where.get(size, f"firefox/icon-{size}.png")))
 else:
     app = scenes.QApplication([])
     film = scenes.portals().film

@@ -125,6 +125,7 @@ Recommends: pulseaudio-utils
 Recommends: python3-gobject
 Recommends: at-spi2-core
 Recommends: typelib(Atspi)
+Recommends: qt6-network-tls
 
 %description
 {textwrap.fill(MORE, 78)}

@@ -4,6 +4,7 @@ Windows counts in real pixels, Qt in larger ones where the user has set a scale;
 """
 import json
 import os
+import subprocess
 import sys
 import time
 import weakref
@@ -16,21 +17,22 @@ from PyQt6.QtNetwork import QLocalServer, QLocalSocket
 from PyQt6.QtWidgets import QWidget
 
 from system import place, win32
-from system.controls import Controls
+from system.controls import Controls, source
 from system.windows_sound import Listener, Voice
 from world import DOCK_GAP
 
 __all__ = ["prepare", "ready", "Bridge", "adopt", "set_clickable", "bring_up", "Access", "Listener", "Idle",
            "screen_locked", "load_ripple", "unload_ripple", "autostart_on", "set_autostart", "tell",
            "permission", "ask_permission", "CAN_ASK", "MISSING", "NOTES", "TRAY_OPENS_PANEL",
-           "overhear", "hum", "cry", "TAPS_CLICK"]
+           "overhear", "hum", "cry", "TAPS_CLICK", "package", "launch", "reveal"]
 
 PET = Path(__file__).resolve().parent.parent / "pet.py"
 RUN = r"Software\Microsoft\Windows\CurrentVersion\Run"
 NAME = "PixelPet"
 AWAY = 120                # seconds, as in idle.py
 MISSING = frozenset(("elements", "typing", "eat", "typist"))      # need UI Automation; VS Code has its extension
-NOTES = dict.fromkeys(MISSING, "Not on Windows yet")
+NOTES = {**dict.fromkeys(MISSING, "Not on Windows yet"),
+         "beg": "Comes under the pointer while you scroll, to be petted instead. On Windows only on web pages, with the extension for Firefox or Chrome."}
 CAN_ASK = False
 TRAY_OPENS_PANEL = True
 TAPS_CLICK = False
@@ -267,7 +269,7 @@ class Access(QObject):
         super().__init__()
         self.eaten = None
 
-    def use(self, boxes, typing):
+    def use(self, boxes, typing, scroll=False):
         pass
 
     def stop(self):
@@ -295,6 +297,22 @@ def load_ripple():
 
 def unload_ripple():
     pass
+
+
+def package():
+    if not getattr(sys, "frozen", False):
+        return source(PET.parent)
+    if Path(sys.executable).with_name("unins000.exe").exists():         # the installer put us here
+        return "PixelPet-{}-setup.exe", "The installer closes the cat and starts the new one.", True
+    return "PixelPet-{}-windows-x64.zip", "Quit the cat, unpack the file and put its folder in the place of the old one.", False
+
+
+def launch(what):
+    os.startfile(str(what))
+
+
+def reveal(path):
+    subprocess.Popen(f'explorer /select,"{path}"')
 
 
 def _command():

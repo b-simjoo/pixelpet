@@ -55,7 +55,7 @@ class Touch:
         """Two fingers went over the cat."""
         if not (dx or dy) or self.state in ("ruffled", "rolled"):
             return
-        if self.napping or not self._at_hand():
+        if self.napping or self.scrolled_over or not self._at_hand():
             return self.stroke()
         gap = t - self.felt_at
         self.felt_at = t

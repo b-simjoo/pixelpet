@@ -7,9 +7,10 @@ import math
 import random
 
 OPTIONS = ("sleep", "groom", "knead", "zoom", "bunt", "clumsy")
-OWN = ("groom", "knead", "zoom", "bunt", "rear")          # states of this file
+OWN = ("groom", "knead", "settle", "zoom", "bunt", "rear")          # states of this file
 ZOOM = (600, 1500)       # seconds between two dashes at the normal level
 WASH = (60, 170)
+NAP = (110, 260)         # and between two naps while somebody is there: by time, not by chance alone, or a lively cat sleeps the most
 BATH = {                 # from top to bottom, as cats do: place -> the ways it can be seen doing that
     "paw": ("paw", "side paw"), "ear": ("ear",), "chest": ("side chest", "chest"),
     "flank": ("back flank", "side flank", "flank"), "leg": ("side leg", "back leg", "lying leg", "leg"),
@@ -19,6 +20,8 @@ LICKS = 7                # tongue movements per second, there and back
 DASH = 430.0             # pixels per second
 PACES = (0.6, 0.8, 1.0, 1.3, 1.7)
 ROLL = 4.5               # seconds of petting before the cat shows its belly
+CIRCLE = (("walk", 1), ("rear", 1), ("walk", -1), ("sit", -1))       # once round on the spot, as seen from here
+USED_TO = (20, 600)      # a sound that woke it does not wake it again for so many seconds, more every time, and at most
 BLINK = (0.25, 1.1, 1.35)    # half closed, closed, half open again: until these moments
 
 
@@ -27,9 +30,18 @@ class Habits:
         self.ways = dict.fromkeys(OPTIONS, True)
         self.zoom_rest = random.uniform(*ZOOM)
         self.wash_rest = random.uniform(20, 90)
+        self.nap_rest = 0.0
         self.dashes = []
         self.sticky = None         # places to lick at the next chance
+        self.tired = []            # what is still to come after a game or a meal: "wash", "bed", "nap"
+        self.tired_at = -999.0
+        self.dirty = ()            # what it washes then
         self.bath = []             # (place, until this age, which way it faces)
+        self.nest = []             # (what it does before it sleeps, until this age, which way it faces)
+        self.nap_for = 20.0
+        self.noise = self.noted = 0          # sounds the computer has made so far, counted by beat.py; how many we know of
+        self.woken, self.deaf_for = -999.0, USED_TO[0]
+        self.tune = self.hush = 0.0          # seconds of music, and of silence after it
         self.curl = False          # sleeps rolled up this time
         self.slow = -9.0           # when the last slow blink began
         self.presses = 0           # keys heard
@@ -42,6 +54,7 @@ class Habits:
     def _tick_habits(self, dt):
         self.zoom_rest = max(0.0, self.zoom_rest - dt * self.much("zoom"))
         self.wash_rest = max(0.0, self.wash_rest - dt * self.much("groom"))
+        self.nap_rest = max(0.0, self.nap_rest - dt * self.much("sleep"))
         # a slow blink says: I trust you
         if (self.state in ("sit", "look", "loaf", "typist") and self.clock - self.slow > 9 and self.cursor_still > 1.5
                 and math.dist(self.w.cursor, (self.x, self.y - 25)) < 380 and random.random() < dt / 5):
@@ -64,7 +77,85 @@ class Habits:
         self.curl, self.nap_for = random.random() < 0.5, secs
         if self.ways["knead"] and random.random() < 0.35 * self.much("knead") ** 0.7:
             return self.enter("knead", random.uniform(3, 5))
-        self.enter("sleep", secs)
+        self._settle_down()
+
+    def _settle_down(self):
+        """Round and round on the spot, down, curled up, and a last look at what the user does."""
+        self.nest, t, way = [], random.uniform(0.1, 0.3), self.facing
+        for n in range(random.choice((4, 5, 7, 8))):
+            view, side = CIRCLE[n % 4]
+            t += random.uniform(0.35, 0.6)
+            self.nest.append((view, t, side * way))
+        way = self.nest[-1][2]
+        self._lie(t, way, random.uniform(1.2, 2.5), random.uniform(6, 14) if self.cursor_still < 60 else random.uniform(2, 4))
+
+    def _lie(self, t, way, up, down):
+        """Head up for so long, then down for so long with open eyes, then they fall shut."""
+        for what, secs in (("lie", up), ("rest", down), ("nod", random.uniform(2, 3.5))):
+            t += secs
+            self.nest.append((what, t, way))
+        self.goal = self.after = None
+        self.enter("settle", t)
+
+    def _nesting(self):
+        return next((n for n in self.nest if self.age < n[1]), self.nest[-1] if self.nest else ("nod", 0.0, self.facing))
+
+    # --- what it hears in its sleep: only what the computer plays ---------------------------
+    def _listen(self, dt):
+        began = False
+        if self.beat:
+            began = self.tune < 1.5 <= self.tune + dt
+            self.tune, self.hush = self.tune + dt, 0.0
+        else:
+            self.hush += dt
+            if self.hush > 15:                   # the pause between two songs is shorter
+                self.tune = 0.0
+        sound, self.noted = self.noise > self.noted, self.noise
+        if self.calm or self.w.busy():
+            return
+        if began and (self.napping or self.state in ("settle", "knead")):
+            self.tired = []
+            self.yawned = self.clock
+            self._home("stretch", 2.6) if self.state == "home" else self.enter("stretch", 2.6)
+        elif sound and self.napping and not self.dozing and self.clock - self.woken > self.deaf_for:
+            if self.clock - self.woken > USED_TO[1]:
+                self.deaf_for = USED_TO[0] / 3
+            self.woken, self.deaf_for = self.clock, min(USED_TO[1], self.deaf_for * 3)
+            if self.state == "home":
+                return self._home("lounge", random.uniform(4, 8))         # it naps again after that
+            self.nap_for = max(self.left, 15)
+            self.nest = [("startle", 0.7, self.facing)]
+            self._lie(0.7, self.facing, random.uniform(1.5, 3), random.uniform(2, 5))
+
+    # --- after a game or a meal: as after a hunt, cats wash and then sleep ----------------
+    def wind_down(self, *places):
+        self.tired, self.tired_at, self.dirty = ["wash", "bed", "nap"], self.clock, places
+
+    def _nap_time(self):
+        return random.uniform(60, 120) * self.much("sleep") ** 0.5
+
+    def _wind_down(self):
+        """The next part of it; True when one began."""
+        if self.calm or self.clock - self.tired_at > 120:          # something else came in between
+            self.tired = []
+        while self.tired:
+            part = self.tired.pop(0)
+            if part == "wash" and self.ways["groom"]:
+                self.sticky = None
+                self.wash(only=self.dirty)
+                return True
+            if part == "wash" or not self.ways["sleep"]:
+                continue
+            if part == "nap":
+                self._to_sleep(self._nap_time())
+                return True
+            if self.house:
+                self._to_house()                 # goes on in _attend
+                return True
+            if self.free:                        # not in the middle of the user's work
+                self._go(self._seat()) if self.may["roam"] else self.fall()
+                return True
+        return False
 
     # --- choosing ------------------------------------------------------------------
     def _feels_like(self):
@@ -80,7 +171,9 @@ class Habits:
             self.wash_rest = random.uniform(*WASH)
             self.wash(random.choice((2, 3, 4, 7)))        # now and then all of it
             return True
-        if self.ways["sleep"] and self.cursor_still < 60 and self._prey_distance() > 160 and random.random() < 0.07 * self.much("sleep"):
+        if (self.ways["sleep"] and not self.nap_rest and not self.beat and self.cursor_still < 60 and self._prey_distance() > 160
+                and random.random() < 0.15 * self.much("sleep")):
+            self.nap_rest = random.uniform(*NAP)
             self._to_sleep(random.uniform(20, 60) * self.much("sleep") ** 0.5)
             return True
         if random.random() < 0.12:
@@ -153,8 +246,12 @@ class Habits:
                     self.enter("sit", 3)
         elif s == "groom" and self.left > 0:
             self.facing = self._licked()[2]
+        elif s == "settle" and self.left > 0:
+            what, _, self.facing = self._nesting()
+            if what == "walk":
+                self._shift(self.facing * 16 * dt)
         elif self.left <= 0:
-            self.enter("sleep", self.nap_for) if s == "knead" else self.enter("sit", 2)
+            self._settle_down() if s == "knead" else self.enter("sleep", self.nap_for) if s == "settle" else self.enter("sit", 2)
         return True
 
     # --- how it looks -----------------------------------------------------------------
@@ -169,6 +266,17 @@ class Habits:
             return "rear", "open", int(self.clock * 5)
         if s == "knead":
             return "knead", "happy", 1 + int(self.clock * 2.5) % 2
+        if s == "settle":
+            what, until, _ = self._nesting()
+            if what in ("walk", "rear", "sit"):
+                return what, "open", int(self.clock * 8)
+            if what in ("startle", "lie"):
+                return "lounge", "wide" if what == "startle" else self._gaze(5000), int(self.clock * 0.7)
+            eyes = self._gaze(5000)
+            if what == "nod":                                 # they fall shut, open once more, and shut again
+                left = until - self.age
+                eyes = "closed" if left < 0.9 or 1.4 < left < 1.9 else "half"
+            return "ball" if self.curl else "rest", eyes, int(self.clock * 0.8)
         place, until, _ = self._licked()
         if until - self.age < 0.45 and self.left > 0.5:       # looks up between two places, as if it had forgotten why
             return ("sit", "open", 0) if " " not in place else ("groom", "closed", 2 * WASHED.index(place))

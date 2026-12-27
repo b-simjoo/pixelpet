@@ -47,6 +47,7 @@ class World:
         self.elem_owner = ""
         self.web = None          # a page in a browser, see web.py: owner, top, bottom, boxes, video
         self.boxes = []          # the same, on screen and not covered
+        self.solids = []         # (id, window, x, y, width, height) of all that a ball can bounce off, see play.py
         self.ledges = []
         self.walls = []
         self.ready = False
@@ -103,7 +104,7 @@ class World:
 
     def rebuild(self):
         ledges, walls = [], []
-        self.boxes = []
+        self.boxes, self.solids = [], []
         wins = self.windows
         for i, w in enumerate(wins):
             x, y, ww, h = w["g"]
@@ -111,6 +112,8 @@ class World:
             if w["kind"] == "dock":
                 x, y, ww, h = x + DOCK_GAP, y + DOCK_GAP, ww - 2 * DOCK_GAP, h - 2 * DOCK_GAP
             self._ledge(ledges, w["id"], w["kind"], x, y, ww, above, w["id"])
+            if w["kind"] != "dock" and not w["full"]:
+                self.solids.append((w["id"], w["id"], x, y, ww, h))
             if w["kind"] != "note":
                 for side, wx in ((1, x), (-1, x + ww)):
                     s = self.screen_at(wx, y)
@@ -134,6 +137,7 @@ class World:
             for lid, ex, ey, ew, eh in found:
                 if self.top_at(cx + ex + ew / 2, cy + ey + eh / 2) == w["id"]:
                     self.boxes.append((cx + ex, cy + ey, ew, eh))
+                    self.solids.append((lid, w["id"], cx + ex, cy + ey, ew, eh))
                 self._ledge(ledges, lid, "elem", cx + ex, cy + ey, ew, above, w["id"])
         docks = [w["g"] for w in wins if w["kind"] == "dock"]
         for n, (sx, sy, sw, sh) in enumerate(self.screens):

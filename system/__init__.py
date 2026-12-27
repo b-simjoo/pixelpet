@@ -21,6 +21,9 @@ All offer the same names; the rest of the pet only uses these:
     MISSING, NOTES              settings that do nothing here yet, and remarks for the panel
     TRAY_OPENS_PANEL            a plain click on the tray icon is ours to use
     overhear(widget, heard)     True if trackpad gestures over it are told to heard(), as in trackpad.py, instead of by Qt
+    package()                   the file of a release that fits the way the pet was installed: (its name, {} is the version | what to do with it,
+                                {file} is its path | whether opening it installs it), see update.py
+    launch(what), reveal(path)  open a file or web page with what the user has for it; show a file in its folder
     TAPS_CLICK                  two fingers tapping are a right click, so two of those in a row are a double tap
     hum(wav, volume)            play this WAV file over and over, 0..1; 0 stops it
     cry(wav, volume)            play it once

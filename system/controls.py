@@ -4,10 +4,18 @@ import os
 import time
 
 from PyQt6.QtCore import QCoreApplication, QTimer
+from PyQt6.QtNetwork import QSslSocket
 
 from play import FISH, YARN
+from version import VERSION
 
 COMMANDS = ("status", "portal", "mess", "toss", "look", "focus", "settings", "quit")
+
+
+def source(here):
+    """package() for a pet that runs from its source."""
+    return ("PixelPet-{}-source.tar.gz", "Or bring your copy up to date with “git pull”, then quit the cat and start it again." if (here / ".git").exists()
+            else "Quit the cat, unpack the file and start pet.py in there.", False)
 
 
 class Controls:
@@ -89,7 +97,7 @@ class Controls:
                            "ledges": len(self.world.ledges), "elements": len(self.world.elements),
                            "portals": [[round(p[0]), round(p[1]), round(b.clock - p[2], 2)] for p in b.portals],
                            "focus": self.focus and self.focus.phase and [self.focus.phase, self.focus.left and round(self.focus.left)],
-                           "idle": b.idle, "toys": len(b.toys),
+                           "version": VERSION, "https": QSslSocket.supportsSsl(), "idle": b.idle, "toys": len(b.toys),
                            "web": self.world.web and {"boxes": len(self.world.web["boxes"]), "video": bool(self.world.web["video"])},
                            "touch": {"speed": round(b.speed), "fur": round(b.fur), "flips": len(b.flips), "grip": b.grip, "heard": dict(b.heard)},
                            "ball": b.ball and [round(b.ball.x), round(b.ball.y),

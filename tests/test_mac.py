@@ -254,6 +254,12 @@ assert told("restore")[-1] == ["m8", 20, [0, 30, 1637, 994], [0, 30, 1637, 994]]
 p.change("elements", True); run(3, until=lambda: p.world.elements); assert p.world.elements == [[10, 50, 80, 30]] and p.world.elem_owner == "m2"
 p.change("elements", False); assert not p.world.elements
 b.caret = None; p.change("typing", True); run(5, until=lambda: b.caret); assert b.caret == (300, 400, 16) and told("watch")[-1] is True
+# scrolling: only while the cat may get under the wheel, and without the helper
+old, state["idle"] = state["idle"], 0.0
+QCursor.setPos(200, 400); run(.3); b.scrolls = []; run(.3); assert not b.scrolls and not p.access.wheel.isActive()
+p.change("beg", True); b.pause["beg"] = 99; run(3, until=lambda: b.scrolls); assert b.scrolls
+state["idle"] = 5.0; run(.2); b.scrolls = []; run(.3); assert not b.scrolls
+p.change("beg", False); assert not p.access.wheel.isActive(); state["idle"] = old
 b.want_bite = True; run(5, until=lambda: p.access.eaten); assert p.access.eaten == "word"
 assert json.loads(p.bridge.do_status())["hands"]["trusted"] is True
 p.change("typing", False); p.change("tug", False); run(.3); assert hands.proc is None and not p.world.window("m2")["movable"]
