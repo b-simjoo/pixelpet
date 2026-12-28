@@ -7,7 +7,7 @@ import math
 import random
 from dataclasses import dataclass, field
 
-OPTIONS = ("tricks", "greet", "invite")
+OPTIONS = ("tricks", "greet", "invite", "hide")      # hide: see hide.py
 INVITE = (1200, 2700)    # seconds between two invitations at the normal level
 GAME = ("watch", "fetch", "bat", "bring", "offer", "munch")
 BUSY = ("petted", "happy", "flip", "dizzy", "tickled", "ruffled", "rolled", "curled", "call", "tohome")
@@ -360,13 +360,16 @@ class Play:
         if (self.invite_rest or self.tired or not self.likes["invite"] or self.cursor_still > 15 or self.clock - typed < 20
                 or self.state not in ("sit", "walk", "roam", "look")):
             return False
+        self.invite_rest = random.uniform(*INVITE)
+        self._ask_for_a_game()
+        return True
+
+    def _ask_for_a_game(self):
         self.rounds = 0
         self.ball = Ball(YARN, random.randrange(4), self.x, self.y, mouth=True)
         self.goal = self.after = self.mission = None
-        self.invite_rest = random.uniform(*INVITE)
         self._off_ledge()
         self.enter("bring")
-        return True
 
     def _watch(self, ball, dt):
         self.facing = 1 if ball.x > self.x else -1
@@ -462,6 +465,8 @@ class Play:
             return 0.0, 11 * math.sin(self.age * 6) * min(1, self.left)
         if self.state in ("rolled", "perch", "tickled"):
             return self._touch_lift()
+        if self.state == "hide":
+            return 0.0, self._hide_tilt()
         return 0.0, 0.0
 
     def _play_look(self):

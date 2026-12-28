@@ -24,7 +24,7 @@ def life(seed):
     wins, cursor, n = [win(i, r) for i in range(3)], [500, 500], 3
     w.update({"w": wins + [DOCK], "s": [[0, 0, 1920, 1080]], "c": cursor})
     b = Brain(w)
-    b.push = seed % 2 == 0
+    b.push = b.likes["hide"] = seed % 2 == 0; b.hide_rest = 20
     b.zoom_rest = 30
     for key in b.may:
         b.may[key] = seed % 4 > 1
@@ -80,7 +80,7 @@ def life(seed):
         seen[b.state] += 1
         bites += b.want_bite
         b.want_bite = False
-        assert seed % 4 > 1 or b.mission and b.mission[0] == "prowl" or b.state not in ("roam", "yank", "tug", "block")
+        assert seed % 4 > 1 or b.mission and b.mission[0] in ("prowl", "hide") or b.state not in ("roam", "yank", "tug", "shove", "block")
         if b.grounded:
             assert w.ledges and 0 <= b.x <= 1920 and 0 < b.y <= 1080, (seed, t, b.state, b.x, b.y)
         assert -400 < b.x < 2300 and -800 < b.y < 1200, (seed, t, b.state, b.x, b.y)
@@ -173,7 +173,7 @@ if __name__ == "__main__":
             moods += m
     assert bites
     print(dict(seen), dict(moods))
-    missing = {"walk", "sit", "ready", "jump", "fall", "push", "sleep", "loaf", "groom", "zoom", "typist", "look", "stalk", "pounce", "hang", "petted", "drag", "home", "stretch", "cast", "emerge", "roam", "yank", "tug", "block"} - set(seen)
+    missing = {"walk", "sit", "ready", "jump", "fall", "push", "sleep", "loaf", "groom", "zoom", "typist", "look", "stalk", "pounce", "hang", "petted", "drag", "home", "stretch", "cast", "emerge", "hide", "roam", "yank", "tug", "shove", "block"} - set(seen)
     assert not missing, missing
     assert {"lounge", "nap", "happy"} <= set(moods)
     print("ok")

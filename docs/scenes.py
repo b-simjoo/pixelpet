@@ -523,6 +523,37 @@ def web():
     return s
 
 
+def hide():
+    s = Stage([window("a", 96, 74, 150, 88)], 40, seed=4)
+    b = s.brain
+    b.likes["hide"] = True
+    s.run(.4, to=(300, 40))
+    spots = iter([(1, 80), (0, 60), (-1, 82), (0, 100)])         # always the same film
+
+    def look_out(win):
+        n = b.nook
+        n["spot"] = next(spots)
+        n["out"] = b._reach(n["spot"])["gone"]
+        b.x, b.y = b._stand(win, n["spot"], n["out"])
+        b._does("peep", 9)
+    b._look_out = look_out
+    b._go(("hide", "a", (-1, 84)))
+    s.run(9, until=lambda: b.state == "hide")
+    peeps = lambda: b.nook["does"] == "peep" and b.age > 1.5
+    for x, y in ((282, 118), (176, 40), (60, 110)):
+        s.run(8, until=peeps)
+        s.run(.8, to=(x, y))                    # nearly
+        s.run(.7)
+        s.run(.6, to=(x + (40 if x > 200 else 0), 24))
+    s.run(8, until=peeps)
+    s.run(.25, to=(204, 58))
+    s.click()
+    b.poke()                                    # got it
+    s.run(3, until=lambda: b.state == "happy")
+    s.run(1.9)
+    return s
+
+
 def looks():
     s = Stage([], 170, view=NEAR)
     b = s.brain
@@ -559,7 +590,7 @@ def sleep():
 
 
 FILMS = dict(windows=windows, hunt=hunt, petting=petting, carry=carry, ball=ball, tricks=tricks, music=music, portals=portals, typing=typing,
-             washing=washing, tug=tug, mess=mess, focus=focus, web=web, looks=looks, sleep=sleep)
+             washing=washing, tug=tug, mess=mess, focus=focus, web=web, hide=hide, looks=looks, sleep=sleep)
 
 
 def shoot(name):

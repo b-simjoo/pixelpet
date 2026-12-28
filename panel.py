@@ -15,8 +15,11 @@ from customize import Customize
 from focus import LIMITS
 from habits import WASH, ZOOM
 from mischief import AMOUNTS, PAUSE
+from hide import HIDE
 from play import INVITE
 from version import VERSION
+
+NEW = {"hide": (2, 2)}      # setting -> the version that is marked as bringing it; later ones do not mark it any more
 
 NAMES = ("Very rarely", "Rarely", "Normal", "Often", "Very often")
 SPEEDS = ("Very slow", "Slow", "Normal", "Fast", "Very fast")
@@ -36,6 +39,7 @@ PLAY = [
     ("hunt", "Hunt the pointer", "Creeps up, pounces and hangs on. Wave the pointer near the cat to tease it; a click or a good shake makes it let go.", PROWL),
     ("tricks", "Tricks", "Double-click for a somersault, circle around it to make it dizzy, too many clicks and it is offended.", None),
     ("invite", "Bring the ball", "Asks you for a game now and then.", INVITE),
+    ("hide", "Hide and seek", "Slips behind a window and peeps out at its edges. When the pointer comes close it ducks; a quick click finds it.", HIDE),
     ("greet", "Welcome you back", "Comes running when you return after a few minutes.", None),
 ]
 TYPING = [
@@ -69,6 +73,7 @@ QListWidget::item { padding: 8px 12px; border-radius: 6px; margin: 1px 6px; }
 QListWidget::item:selected { background: palette(highlight); color: palette(highlighted-text); }
 QLabel#title { font-size: 17pt; font-weight: 600; }
 QLabel#head { font-weight: 600; margin-top: 10px; }
+QLabel#new { background: palette(highlight); color: palette(highlighted-text); border-radius: 7px; padding: 0 7px; font-size: 8pt; font-weight: 600; }
 """
 
 
@@ -98,7 +103,11 @@ class Panel(QWidget):
         self.pet = pet
         self.setWindowTitle("PixelPet Settings")
         self.setStyleSheet(STYLE)
-        self.boxes, self.sliders, self.labels, self.names = {}, {}, {}, {}
+        self.boxes, self.sliders, self.labels, self.names, self.shows = {}, {}, {}, {}, {}
+        self.showing = None        # which of them the cat is showing
+        self.hint = QLabel()       # why it cannot
+        self.hint.setWordWrap(True)
+        self.hint.hide()
         self.nav, self.pages = QListWidget(), QStackedWidget()
         self.nav.setFixedWidth(180)
         self.nav.setIconSize(QSize(28, 28))
@@ -147,8 +156,10 @@ class Panel(QWidget):
         done = QPushButton("Close")
         done.clicked.connect(self.close)
         bottom = QHBoxLayout()
-        bottom.addWidget(self.wish_row, 1)
-        bottom.addStretch()
+        words = QVBoxLayout()
+        words.addWidget(self.hint)
+        words.addWidget(self.wish_row)
+        bottom.addLayout(words, 1)
         bottom.addWidget(done)
         box = QVBoxLayout(self)
         box.addLayout(body, 1)
@@ -158,7 +169,7 @@ class Panel(QWidget):
         QTimer(self, interval=1000, timeout=self.every_second).start()
         self.every_second()
         inside = self.pages.widget(self.names["looks"]).widget()      # the widest page; there is no scrolling sideways
-        self.resize(max(800, inside.minimumSizeHint().width() + 260), 700)
+        self.resize(max(880, inside.minimumSizeHint().width() + 260), 700)
 
     # --- building blocks -----------------------------------------------------------
     def page(self, key, name, note, face):
@@ -194,7 +205,7 @@ class Panel(QWidget):
             grid.setVerticalSpacing(0)
             box = self.boxes[key] = QCheckBox(title)
             box.setChecked(self.pet.settings[key])
-            grid.addWidget(box, 0, 0)
+            grid.addWidget(self.with_mark(box, key), 0, 0)
             text = faint(system.NOTES.get(key) or about)
             text.setIndent(26)
             grid.addWidget(text, 1, 0)
@@ -206,12 +217,54 @@ class Panel(QWidget):
                     w.setEnabled(box.isChecked())
                     box.toggled.connect(w.setEnabled)
             box.toggled.connect(lambda on, k=key: self.pet.change(k, on))
+            if rows is not NEWS:
+                grid.addWidget(self.show_button(key, title), 0, 2, 2, 1, Qt.AlignmentFlag.AlignVCenter)
             if key in system.MISSING:
-                for w in (box, self.sliders.get(key), self.labels.get(key)):
+                for w in (box, self.shows.get(key), self.sliders.get(key), self.labels.get(key)):
                     if w:
                         w.setEnabled(False)
             page.addLayout(grid)
             page.addSpacing(8)
+
+    def with_mark(self, box, key):
+        """The switch, and behind it "New" if this version brought it."""
+        if tuple(int(n) for n in VERSION.split(".")[:2]) > NEW.get(key, (0, 0)):
+            return box
+        both = QWidget()
+        row = QHBoxLayout(both)
+        row.setContentsMargins(0, 0, 0, 0)
+        row.addWidget(box)
+        row.addWidget(QLabel("New", objectName="new"))
+        row.addStretch(1)
+        return both
+
+    def show_button(self, key, title):
+        button = self.shows[key] = QPushButton("Show")
+        button.setFixedWidth(64)
+        button.setToolTip("The cat does it right now, also when it is switched off")
+        button.setAccessibleName(f"Show: {title}")
+        button.clicked.connect(lambda: self.pet.show_me(key))
+        return button
+
+    def now_showing(self, key, excuse):
+        """Told by the pet: the button of a show that goes on stops it."""
+        for k, text in ((self.showing, "Show"), (key, "Stop")):
+            if k in self.shows:
+                self.shows[k].setText(text)
+        self.showing = key
+        if excuse or key:
+            self.hint.setText(excuse or "")
+            self.hint.setVisible(bool(excuse))
+
+    def boxes_now(self):
+        """Where the buttons and switches of the open page are, for a cat that climbs on them: (x, y, width, height) inside the window."""
+        page = self.pages.currentWidget()
+        out = []
+        for w in (*page.findChildren(QPushButton), *page.findChildren(QSlider), *page.findChildren(QCheckBox)):
+            if w.isVisible() and not w.visibleRegion().isEmpty():
+                at = w.mapTo(self, w.rect().topLeft())
+                out.append([at.x(), at.y(), w.width(), w.height()])
+        return out
 
     def slider(self, key, title, names, span=()):
         bar = self.sliders[key] = QSlider(Qt.Orientation.Horizontal, minimum=1, maximum=5, pageStep=1)
@@ -243,6 +296,7 @@ class Panel(QWidget):
         grid.addWidget(QLabel(title), 0, 0)
         grid.addWidget(bar, 0, 1)
         grid.addWidget(label, 1, 1)
+        grid.addWidget(self.show_button(key, title), 0, 2, 2, 1, Qt.AlignmentFlag.AlignVCenter)
         page.addLayout(grid)
 
     # --- pages of their own ------------------------------------------------------------
@@ -262,7 +316,13 @@ class Panel(QWidget):
             box = self.focus[key] = QCheckBox(text)
             box.setChecked(how[key])
             box.toggled.connect(lambda on: tell(key, on))
-            page.addWidget(box)
+            if key in ("call", "home", "notify"):
+                row = QHBoxLayout()
+                row.addWidget(box, 1)
+                row.addWidget(self.show_button(key, text))
+                page.addLayout(row)
+            else:
+                page.addWidget(box)
             if about:
                 note = faint(about)
                 note.setIndent(26)
@@ -354,10 +414,10 @@ class Panel(QWidget):
         page.addWidget(QLabel("House", objectName="head"))
         page.addWidget(faint("The cat naps there. After “Move”, it hangs on the pointer until you click. Later, drag it by its roof."))
         row = QHBoxLayout()
-        self.move, self.remove = QPushButton(), QPushButton("Put it away")
-        self.move.clicked.connect(self.pet.house.pick_up)
+        self.move_house, self.remove = QPushButton(), QPushButton("Put it away")
+        self.move_house.clicked.connect(self.pet.house.pick_up)
         self.remove.clicked.connect(self.pet.house.put_away)
-        row.addWidget(self.move)
+        row.addWidget(self.move_house)
         row.addWidget(self.remove)
         row.addStretch(1)
         page.addLayout(row)
@@ -459,7 +519,7 @@ class Panel(QWidget):
         phase = self.pet.focus.phase
         self.focus_go.setText("Stop" if phase == "focus" else "Next round" if phase else "Start focusing")
         housed = self.pet.brain.house is not None
-        self.move.setText("Move the house" if housed else "Place a house")
+        self.move_house.setText("Move the house" if housed else "Place a house")
         self.remove.setEnabled(housed)
 
     def show_wish(self):

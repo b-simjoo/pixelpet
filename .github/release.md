@@ -4,15 +4,15 @@ PixelPet is a small pixel-art cat that lives on your windows, plays with you, an
 
 ## New in VERSION
 
-- **Tells you about new versions.** The cat asks GitHub once a day. Under General in the settings you download the file that fits your system, checked against its checksum.
-  Nothing is downloaded or installed by itself, and the asking can be switched off.
-- **Falls asleep like a cat.** It turns round on the spot, lies down, curls up and watches you for a while before its eyes fall shut.
-- **Wakes up.** A sound of the computer makes it look up and sleep on; it gets used to sounds that repeat. Music makes it stretch and get up.
-- **Is tired after a good game** or a fish: it washes, goes home or down to an edge, and sleeps a minute or two. A new ball wakes its interest again.
-- **The ball bounces off windows and buttons,** sometimes. The next throw may just miss them.
-- **Gets under the wheel.** While you scroll, it comes under the pointer to be petted instead. This is mischief, so it is off until you allow it: Mischief, "Get under the wheel".
+- **Plays hide-and-seek.** Now and then it slips behind a window and peeps out at the edges. Come close and it ducks; a quick click finds it. It is on from the start:
+  Hunt and play, "Hide and seek".
+- **Shows what a setting does.** Every habit, game and prank in the settings has a "Show" button: the cat comes over and does it right then, also when it is switched off.
+  It only bothers the settings window itself, never yours, and deletes nothing.
+- **Leaves you alone while you type.** It no longer hunts the pointer then.
+- **Pushes windows** also when it roams freely. Before, that hardly ever happened.
+- **Linux: windows move again.** After a while the cat could lose sight of windows and pointer for good, and dragging, pushing and shrinking stopped until the next start.
 
-From 2.0: quit the cat, install the new file over the old version, and start it again. Your settings stay. The extensions have not changed.
+From an older version: quit the cat, install the new file over the old one, and start it again. Your settings stay. The extensions have not changed.
 
 ## What the cat does
 

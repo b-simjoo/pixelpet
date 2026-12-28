@@ -13,7 +13,7 @@ hunts the pointer, naps in its house, nods to your music, and leaves you in peac
 
 ## What it does
 
-Nearly all of it can be switched off in the settings, and much of it has a slider for how often or how much.
+Nearly all of it can be switched off in the settings, and much of it has a slider for how often or how much. "Show" beside a setting lets the cat do it at once.
 
 ### With you
 
@@ -29,6 +29,9 @@ Nearly all of it can be switched off in the settings, and much of it has a slide
 <tr>
 <td width="50%" valign="top"><img src="docs/tricks.gif" width="100%" alt="The cat turns a somersault, then gets dizzy"><br><b>Click twice</b> for a somersault; too many clicks, and it is offended. Draw circles around it, and it gets dizzy.</td>
 <td width="50%" valign="top"><img src="docs/music.gif" width="100%" alt="The cat wears headphones and nods beside a music player"><br><b>Play music.</b> It puts on headphones and nods to the beat.</td>
+</tr>
+<tr>
+<td colspan="2" align="center"><img src="docs/hide.gif" width="50%" alt="The cat slips behind a window, peeps out at its sides and over its top, ducks when the pointer comes close, and is found by a click"><br><b>Play hide-and-seek.</b> Now and then it slips behind a window and peeps out at the edges. Come close and it ducks; a quick click finds it.</td>
 </tr>
 </table>
 

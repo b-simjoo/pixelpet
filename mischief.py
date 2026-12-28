@@ -9,10 +9,10 @@ from world import Ledge
 
 GATE = 34                # the middle of a portal is this far above the feet of who walks through
 
-MISSIONS = ("roam", "yank", "tug", "block", "movie", "typist", "beg")
+MISSIONS = ("roam", "yank", "tug", "shove", "block", "movie", "typist", "beg")
 OPTIONS = ("roam", "shrink", "tug", "typing", "eat", "elements", "clutter", "typist", "beg")
 AMOUNTS = (0.25, 0.5, 1.0, 2.0, 4.0)   # how much naughtier than normal, for levels 1 to 5
-PAUSE = {"shrink": (120, 300), "tug": (50, 130),
+PAUSE = {"shrink": (120, 300), "tug": (50, 130), "push": (50, 130),
          "typist": (60, 180), "beg": (150, 400)}  # seconds, at the normal level
 SCROLLS, SCROLL_FOR = 4, 0.7     # so many moves of the wheel over so many seconds are scrolling
 UNDER = 26               # the pointer is this far above the feet of a cat that wants to be petted
@@ -231,7 +231,8 @@ class Mischief:
             self._open(*self.trip["out"])
 
     def _misbehave(self):
-        ready = {k for k, left in self.pause.items() if not left and self.may[k]}
+        # a cat that walks anywhere is seldom on the floor before a window that reaches down to it, where the others push
+        ready = {k for k, left in self.pause.items() if not left and (self.push and self.may["roam"] if k == "push" else self.may[k])}
         if not ready or self.w.busy():
             return False
         ideas = []
@@ -247,6 +248,11 @@ class Mischief:
                 for side in (-1, 1):
                     if self._tug_room(win, side) > 80 and self.w.top_at(x + 6 if side < 0 else x + w - 6, y + 14) == wid:
                         ideas.append(("tug", wid, side))
+            if "push" in ready and win.get("movable"):
+                for side in (-1, 1):
+                    edge, low = x + 6 if side < 0 else x + w - 6, self._low(win) - 14
+                    if self._tug_room(win, -side) > 80 and self._beside(win, side) and self.w.top_at(edge, low) == wid:
+                        ideas.append(("push", wid, side))
         if not ideas:
             return False
         self._go(random.choice(ideas), quick=True)
@@ -259,6 +265,18 @@ class Mischief:
         if side < 0:
             return min(x - s[0] - 45, x + 0.7 * w - s[0])
         return min(s[0] + s[2] - x - w - 45, s[0] + s[2] - x - 0.3 * w)
+
+    def _beside(self, win, side):
+        """Is there room for the cat on this side of the window?"""
+        x, _, w, _ = win["g"]
+        s = self.w.screen_at(x + w / 2, win["g"][1])
+        return x - s[0] > 60 if side < 0 else s[0] + s[2] - x - w > 60
+
+    def _low(self, win):
+        """Where the feet are that push it: at its lower edge, or on the floor."""
+        x, y, w, h = win["g"]
+        s = self.w.screen_at(x + w / 2, y)
+        return min(y + h, s[1] + s[3])
 
     def _spot(self):
         s = self.w.screen_at(self.x, self.y)
@@ -329,6 +347,9 @@ class Mischief:
             if self.state == "beg":
                 return self.x, self.y
             return (self.w.cursor[0], self.w.cursor[1] + UNDER) if self.clock - self.scrolls[-1] < 6 else None
+        if kind == "hide":
+            win = self.w.window(self.mission[1])
+            return self._stand(win, self.mission[2], self._reach(self.mission[2])["clear"]) if win and not win.get("max") else None
         if kind == "typist":
             win = self.w.window(self.mission[1])
             if not win or not win["active"]:
@@ -356,6 +377,8 @@ class Mischief:
             return (x + w * self.mission[2], y + 54) if win.get("max") else None
         if not win.get("movable"):
             return None
+        if kind == "push":
+            return (x - 24 if self.mission[2] < 0 else x + w + 24), self._low(win)
         return (x - 20 if self.mission[2] < 0 else x + w + 20), y + 42
 
     def _finish(self):
@@ -365,6 +388,8 @@ class Mischief:
             self.block_rest = random.uniform(90, 240)
         elif self.mission[0] == "movie":
             self.movie_rest = random.uniform(120, 300)
+        elif self.mission[0] == "hide":
+            self.hide_rest = 60.0
         elif self.mission[0] not in ("spot", "seat", "prowl"):
             key = self.mission[0]
             self.pause[key] = random.uniform(*PAUSE[key])
@@ -377,7 +402,7 @@ class Mischief:
         aim = self._aim()
         kind = self.mission[0]
         allowed = {"spot": self.may["roam"], "seat": self.may["roam"], "type": self.may["typing"] or self.may["eat"],
-                   "movie": self.web, "prowl": self.hunt}.get(kind, self.may.get(kind))
+                   "movie": self.web, "prowl": self.hunt, "push": self.push, "hide": self.likes["hide"]}.get(kind, self.may.get(kind))
         if not aim or not allowed or self.w.busy():
             return self._finish()
         if self.state == "roam":
@@ -415,8 +440,13 @@ class Mischief:
             elif kind == "beg":
                 self.say("mew")
                 self.enter("beg", random.uniform(5, 8))
+            elif kind == "hide":
+                self._begin_hiding()
             elif kind == "shrink":
                 self.enter("yank", 1.5)
+            elif kind == "push":
+                self.facing = -self.mission[2]
+                self.enter("shove", random.uniform(1.5, 3.5) * self.much("push") ** 0.5)
             else:
                 self.facing = -self.mission[2]       # teeth in the window, walking backwards
                 self.enter("tug", random.uniform(2, 5) * self.much("tug") ** 0.5)
@@ -440,20 +470,20 @@ class Mischief:
                 self.emit("bang")
                 self.pause["shrink"] = random.uniform(*PAUSE["shrink"])
                 self.lose_ground(0, -60)
-        elif self.state == "tug":
+        elif self.state in ("tug", "shove"):
             win = self.w.window(self.mission[1])
-            side = self.mission[2]
+            side = self.mission[2] if self.state == "tug" else -self.mission[2]
             self.stuck = self.stuck + dt if math.dist(aim, (self.x, self.y)) < 0.5 else 0.0
             self.x, self.y = aim
             if self.left <= 0 or self._tug_room(win, side) < 5 or self.stuck > 1.2:
                 return self._finish()
-            pull = 55 + 35 * math.sin(self.age * 9)  # in jerks
+            pull = 55 + 35 * math.sin(self.age * 9) if self.state == "tug" else 40      # in jerks
             self.nudge(win["id"], side * pull * dt)
         elif self.state == "block":
             dx, dy = aim[0] - self.x, aim[1] - self.y
             k = min(1, dt * 9)
             self.x, self.y = self.x + dx * k, self.y + dy * k
-            if self.may["eat"] and not self.eat_rest and self.age > 1.5 and self.clock - self.keys[-1] < 1:
+            if self.may["eat"] and not self.demo and not self.eat_rest and self.age > 1.5 and self.clock - self.keys[-1] < 1:
                 self.want_bite = True
                 self.chomped = self.clock
                 self.eat_rest = random.uniform(180, 420)

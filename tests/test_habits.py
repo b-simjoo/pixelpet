@@ -67,11 +67,11 @@ def bath(seed):
     run(60, lick, until=lambda: b.state != "groom"); assert b.state == "sit"
     return [WASHED[i] for i in seen], ways, looked[0]
 views, both, turned = set(), 0, []
-for seed in range(30):
+for seed in range(120):          # one view of them comes in 5 baths of 100 only
     seen, ways, looked = bath(seed); views |= set(seen); both += len(ways) == 2
     order = [place_of[v] for v in seen]; assert list(dict.fromkeys(order)) == list(BATH) and order.count("leg") == 2, seen
     turned.append(sum(" " in v for v in seen)); assert turned[-1] >= 2 and len({v for v in seen if place_of[v] == "leg"}) == 2, seen       # not always towards us
-assert views == set(WASHED) and both > 20 and sum(turned) / len(turned) > 4, (views, both, turned)
+assert views == set(WASHED) and both > 80 and sum(turned) / len(turned) > 4, (views, both, turned)
 assert len({sprites.cat("groom", f).constBits().asstring(52 * 52 * 4) for f in range(2 * len(WASHED))}) == 2 * len(WASHED)
 b_ = scene(3)[1]; b_.wash(only=("tail",)); assert b_.bath[0][0] == "tail"
 w, b, run, log = scene(3); b.hunt = False; b.land(w.ledge("floor0", b.x))

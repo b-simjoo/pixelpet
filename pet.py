@@ -19,7 +19,7 @@ import system
 
 system.prepare()
 
-from PyQt6.QtCore import (QBuffer, QByteArray, QEvent, QIODevice, QObject, QPoint, Qt, QTimer)  # noqa: E402
+from PyQt6.QtCore import (QBuffer, QByteArray, QEvent, QIODevice, QObject, QPoint, QRect, Qt, QTimer)  # noqa: E402
 from PyQt6.QtGui import QIcon, QImage, QPainter, QPixmap  # noqa: E402
 from PyQt6.QtNetwork import QLocalServer  # noqa: E402
 from PyQt6.QtWidgets import QApplication, QMenu, QSystemTrayIcon, QWidget  # noqa: E402
@@ -41,6 +41,7 @@ from voice import VARIANTS, sound  # noqa: E402
 from focus import Focus, clean as clean_focus  # noqa: E402
 from habits import OPTIONS as HABITS  # noqa: E402
 from panel import Panel  # noqa: E402
+from show import OWN  # noqa: E402
 from update import Updates  # noqa: E402
 
 CONFIG = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config")) / "pixelpet.json"
@@ -197,7 +198,9 @@ class Figure(QWidget):
         size = round(b.scale * 16) / 16
         spin = round(b.lift[1] / 5) * 5
         cut = b.cut and (round(b.cut[0] / SCALE), b.cut[1])
-        key = (tuple(look.values()), bits, lean, curl, size, spin, b.state == "pounce", id(b.carry), cut)
+        corner = round(b.x - W * SCALE // 2), round(b.y - H * SCALE - b.lift[0])        # as in place()
+        veil = b.veil and QRect(round(b.veil[0]) - corner[0], round(b.veil[1]) - corner[1], round(b.veil[2]), round(b.veil[3])) & self.rect()
+        key = (tuple(look.values()), bits, lean, curl, size, spin, b.state == "pounce", id(b.carry), cut, veil and veil.getRect())
         if key == self.key:
             return
         self.key = key
@@ -239,8 +242,10 @@ class Figure(QWidget):
             left, right = (0, at), (at, W * SCALE)
             self.rest = _without(self.frame, *(right if cut[1] > 0 else left))
             self.frame = _without(self.frame, *(left if cut[1] > 0 else right))
+        if veil:                # behind a window
+            self.frame = _without(self.frame, veil.left(), veil.right() + 1, veil.top(), veil.height())
         # clicks away from the cat go to whatever is below; a small margin makes it easy to catch
-        area = visible_rects(self.frame, margin=8)
+        area = visible_rects(self.frame, margin=0 if veil else 8)
         if b.state == "hang":  # the pointer itself sits between the paws: catch its clicks
             area.append((self.width() // 2 - 24, PIVOT * SCALE - 28, 48, 48))
         # in mid-air it must not swallow a click; a hanging cat takes it to let go
@@ -324,12 +329,12 @@ class Figure(QWidget):
             b.release()
 
 
-def _without(img, x0, x1):
-    """A copy with these columns empty."""
+def _without(img, x0, x1, top=0, high=None):
+    """A copy with these columns empty, or this part of them."""
     img = img.copy()
     p = QPainter(img)
     p.setCompositionMode(QPainter.CompositionMode.CompositionMode_Clear)
-    p.fillRect(x0, 0, x1 - x0, img.height(), Qt.GlobalColor.transparent)
+    p.fillRect(x0, top, x1 - x0, img.height() if high is None else high, Qt.GlobalColor.transparent)
     p.end()
     return img
 
@@ -400,6 +405,8 @@ class Pet(Figure):
         self.bridge.fast = lambda: self.house.carrying or bool(self.brain.ball and self.brain.ball.held)
         self.bridge.focus = self.focus
         self.bridge.panel = self.open_panel
+        self.bridge.settings_now, self.bridge.move_settings = self.settings_now, self.move_settings
+        self.brain.stagehand = self.stagehand
         self.bridge.music = lambda: self.listener and self.listener.report()
         self.brain.locked = system.screen_locked
         self.updates = Updates(system.package()[0], self)
@@ -456,6 +463,49 @@ class Pet(Figure):
             self.panel = Panel(self)
         self.panel.show()
         system.bring_up(self.panel)
+
+    # --- the settings as a window for the cat, and as its stage, see show.py -------------------
+    def settings_now(self):
+        w = self.panel
+        if not w or not w.isVisible() or w.isMinimized():
+            return None
+        frame, inside, on = w.frameGeometry(), w.geometry(), self.brain.demo is not None
+        # only in a show it may be bothered: the user is busy there
+        out = dict(id=OWN, pid=self.bridge.pid, app="pixelpet", g=list(frame.getRect()), cg=list(inside.getRect()), kind="win", full=False,
+                   active=w.isActiveWindow() or on, max=on and w.isMaximized(), movable=on and not w.isMaximized())
+        if self.brain.demo == "elements":
+            out["boxes"] = w.boxes_now()
+        return out
+
+    def move_settings(self, order):
+        w = self.panel
+        if not w:
+            return
+        if order.get("restore"):
+            w.showNormal()
+        else:
+            w.move(w.x() + order["dx"], w.y() + order["dy"])
+
+    def stagehand(self, what):
+        """What a show needs and only we can do."""
+        if what in ("ripple", "still"):
+            if not self.settings["magic"]:
+                system.load_ripple() if what == "ripple" else system.unload_ripple()
+        elif self.panel and what == "large":
+            self.was_large = self.panel.isMaximized()
+            self.panel.showMaximized()
+        elif self.panel and what == "small" and self.panel.isMaximized() and not self.was_large:
+            self.panel.showNormal()
+
+    def show_me(self, key):
+        """The button beside a setting: the cat does it now, or stops doing it."""
+        if key == "notify":
+            self.news_shown = False
+            self.tray.showMessage("Time for a break", "Well done. Get up, stretch, look out of the window.", self.tray.icon(), 8000)
+        elif self.brain.demo == key:
+            self.brain.show_over()
+        else:
+            self.brain.show(key)
 
     def open_news(self):
         self.open_panel()
@@ -601,6 +651,7 @@ class Pet(Figure):
 
 
     def apply(self, key):
+        self.brain.show_over()           # gives back what it borrowed, before that is set anew
         on = self.applied[key] = self.wants(key)
         if key == "levels":
             on = on if isinstance(on, dict) else {}
@@ -718,8 +769,8 @@ class Pet(Figure):
                 x, y = self.brain.house
                 self.house.follow((x + self.house.width() / 2, y + sprites.HOUSE_H * SCALE / 2))
         b = self.brain
-        b.night = self.settings["cap"] and not 6 <= time.localtime().tm_hour < 23
-        b.beat = self.listener.state() if self.listener else None
+        b.night = self.settings["cap"] and not 6 <= time.localtime().tm_hour < 23 or b.demo == "cap"
+        b.beat = b.pretended_beat() or (self.listener.state() if self.listener else None)
         b.noise = self.listener.tracker.noises if self.listener else 0
         self.tick_focus(now)
         b.step(dt)
@@ -748,12 +799,15 @@ class Pet(Figure):
         self.house.tick(bool(spot) and not self.house.carrying and self.world.fullscreen(spot[0] + 36, spot[1] + 30))
         self.present()
         self.twin.tick()
-        self.purr(dt, b.humming if self.purrs else 0.0)
+        self.purr(dt, b.humming if self.purrs or b.demo == "purr" else 0.0)
         if b.cry:
-            if self.meows:
+            if self.meows or b.demo == "meow":
                 self.cry(b.cry)
             b.cry = None
         self.ball.tick()
+        if self.panel and (b.excuse or self.panel.showing != b.demo):
+            self.panel.now_showing(b.demo, b.excuse)
+            b.excuse = None
 
 
 class House(QWidget):

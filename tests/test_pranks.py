@@ -30,7 +30,28 @@ def hour(job):
     return pranks(key, state, level, seed, **more)
 
 
+def shove(on, seed=3):
+    """With "roam" on it goes up to a window wherever that is, and pushes it away from itself."""
+    random.seed(seed); n = 0; was = None
+    w = World(); g = [600, 200, 500, 400]
+    w.update({"w": [dict(id="q", pid=3, g=g, cg=g, kind="win", full=False, active=True, movable=True)], "s": [[0, 0, 1920, 1080]], "c": [5, 5]})
+    b = Brain(w); b.magic = False; b.may["roam"], b.push = True, on
+    for i in range(30 * 1800):
+        if i % 300 == 0:
+            w.cursor = (5 + i // 300 % 2 * 9, 5)
+        b.step(1 / 30); c = b.take_command()
+        if c and c["dx"]:                      # less than a pixel may be left over
+            assert b.state == "shove" and c["dx"] * b.facing >= 0 and b.y == 600, (b.state, c, b.facing, b.y)
+            assert abs(b.x - (g[0] if b.facing > 0 else g[0] + g[2])) < 26, (b.x, g)
+            g[0] += c["dx"]; w.rebuild()
+        n += b.state == "shove" != was; was = b.state
+    return n, g[0]
+
+
 if __name__ == "__main__":
+    n, x = shove(True)
+    assert 8 < n < 40 and x != 600, (n, x)
+    assert shove(False) == (0, 600)
     with ProcessPoolExecutor(4) as pool:
         # roaming differs least from level to level: one hour alone may come out the wrong way round
         jobs = [(kind, level, seed) for kind in KINDS for level in (0, 1, 3, 5) for seed in ((11, 12, 13) if kind[0] == "roam" else (11,))]

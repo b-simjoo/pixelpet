@@ -131,8 +131,8 @@ class World:
                 found = [(f"web{n}", *box) for n, *box in self.web["boxes"]]
             elif w["id"] == self.elem_owner:
                 found = [(f"{w['id']}#{n}", *box) for n, box in enumerate(self.elements)]
-            else:
-                found = []
+            else:                             # our own settings bring theirs along
+                found = [(f"{w['id']}#{n}", *box) for n, box in enumerate(w.get("boxes", ()))]
             cx, cy = w["cg"][:2]
             for lid, ex, ey, ew, eh in found:
                 if self.top_at(cx + ex + ew / 2, cy + ey + eh / 2) == w["id"]:

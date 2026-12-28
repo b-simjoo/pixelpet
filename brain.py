@@ -4,9 +4,11 @@ import random
 
 from clutter import Clutter
 from focus import Attend
+from hide import Hide
 from habits import OWN, ROLL, Habits, WASHED
 from mischief import GATE, MISSIONS, Mischief
 from play import GAME, Play
+from show import Show
 from swing import Swing
 from touch import SAYS, TOUCHED, Touch
 from world import Ledge
@@ -26,7 +28,7 @@ HOUSE = (72, 60)   # size on screen
 REACH = 48         # from the paws down to the feet when hanging
 
 
-class Brain(Mischief, Clutter, Play, Touch, Habits, Attend):
+class Brain(Mischief, Clutter, Play, Hide, Touch, Habits, Attend, Show):
     def __init__(self, world, x=300.0, y=200.0):
         self.w = world
         self.x, self.y = x, y              # feet
@@ -65,9 +67,11 @@ class Brain(Mischief, Clutter, Play, Touch, Habits, Attend):
         self.init_mischief()
         self.init_clutter()
         self.init_play()
+        self.init_hide()
         self.init_touch()
         self.init_habits()
         self.init_attend()
+        self.init_show()
         self.hunt = True                   # user allowed chasing the pointer
         self.rest = 20.0                   # seconds before the next hunt
         self.prowl_rest = random.uniform(60, 240)   # before it goes after the pointer unasked
@@ -99,7 +103,7 @@ class Brain(Mischief, Clutter, Play, Touch, Habits, Attend):
         if self.state == "petted" != state and random.random() < 0.6:
             self.sticky = random.choice((("flank",), ("chest", "flank"), ("belly",), ("flank", "tail")))
         self.state, self.left, self.age = state, secs, 0.0
-        self.scale, self.cut, self.twin = 1.0, None, None
+        self.scale, self.cut, self.twin, self.veil = 1.0, None, None, None
         if state not in ("sit", "happy", "petted"):
             self.surf = None
         if not self.grounded:
@@ -190,6 +194,8 @@ class Brain(Mischief, Clutter, Play, Touch, Habits, Attend):
         self.noticed = self.calling
         if self.scrolled_over and self.grounded:           # the click was meant for what is under the cat
             return self._off_the_wheel() if self.begged is not None else None
+        if self.state == "hide":
+            return self.found()
         if self.napping:
             if not self.clicks_of_late():              # a pat in its sleep
                 self.last_heart = -9.0
@@ -239,8 +245,9 @@ class Brain(Mischief, Clutter, Play, Touch, Habits, Attend):
 
     def grab(self, pos):
         """Picked up by the scruff of the neck, like a mother cat does."""
-        if self.state == "block":              # chased away from the text
+        if self.state == "block" and not self.demo:              # chased away from the text
             self.shooed = 180
+        self.show_over()
         self.noticed = self.calling
         self.fall()
         self.leave_alone()
@@ -342,6 +349,7 @@ class Brain(Mischief, Clutter, Play, Touch, Habits, Attend):
         self._listen(dt)
         self.prowl_rest = max(0.0, self.prowl_rest - dt * self.much("hunt"))
         self.home_rest = max(0, self.home_rest - dt)
+        self.hide_rest = max(0.0, self.hide_rest - dt * self.much("hide"))
         self.purr = min(self.purr + dt, ROLL + 1.5) if self.petted or self.dozing else max(0, self.purr - 2 * dt)
         if self.napping and int(self.clock / 1.5) != int((self.clock - dt) / 1.5):
             self.emit("zed")
@@ -353,6 +361,8 @@ class Brain(Mischief, Clutter, Play, Touch, Habits, Attend):
         self.spell, self.whim = max(0, self.spell - dt), max(0, self.whim - dt * self.much("magic"))
         self._tick_pauses(dt)
         self._call_out()
+        if self.demo and self._perform(dt):
+            return
         if self._attend(dt):
             return
         if self.state == "home":
@@ -385,6 +395,8 @@ class Brain(Mischief, Clutter, Play, Touch, Habits, Attend):
             return self.fall() if self.left <= 0 else None
         if self._sated():
             return
+        if self.state == "hide":
+            return self._hide(dt)
         if self.state in MISSIONS:
             if self.state == "roam" and self.mission[0] in ("spot", "seat"):
                 if self._want_wheel():
@@ -394,7 +406,7 @@ class Brain(Mischief, Clutter, Play, Touch, Habits, Attend):
             return self._mission(dt)
         if self._litter():
             return
-        if self._want_wheel() or self._watch_typist() or self._visit_editor() or self._bother_typist() or self._movie_time():
+        if not self.demo and self._somebody_works():
             return
         self._notice_windows()
         if self.state in ("ready", "fall", "cast"):
@@ -407,8 +419,12 @@ class Brain(Mischief, Clutter, Play, Touch, Habits, Attend):
             return
         if self.state in ("walk", "push"):
             self._walk(dt)
-        elif self.left <= 0:
+        elif self.left <= 0 and not self.demo:
             self._decide()
+
+    def _somebody_works(self):
+        """The user scrolls, types or watches something, and it wants to have a part in that."""
+        return self._want_wheel() or self._watch_typist() or self._visit_editor() or self._bother_typist() or self._movie_time()
 
     # --- magic ----------------------------------------------------------------
     def _far_places(self, owners=None):
@@ -508,7 +524,7 @@ class Brain(Mischief, Clutter, Play, Touch, Habits, Attend):
         d = self._prey_distance()
         if d < 45:                                     # reaching for the cat
             self.tease = max(0.0, self.tease - 3 * dt)
-        elif abs(self.circling) > 5:                   # drawing circles is another game
+        elif abs(self.circling) > 5 or self.busy_typing(3):     # drawing circles is another game, and work is none
             self.tease = 0.0
         elif d < SIGHT and math.hypot(*self.pull) > 100:
             self.tease += dt
@@ -786,7 +802,7 @@ class Brain(Mischief, Clutter, Play, Touch, Habits, Attend):
             return
         if self.calm:
             return self._settle()
-        if self.state not in ("sleep", "stretch") and self._misbehave():
+        if self.state not in ("sleep", "stretch") and (self._misbehave() or self._hide_and_seek()):
             return
         if self.state != "sleep":
             if self._fancies_prey():
@@ -901,12 +917,14 @@ class Brain(Mischief, Clutter, Play, Touch, Habits, Attend):
             pose, eyes, frame = self._touch_look()
         elif s in OWN:
             pose, eyes, frame = self._habit_look()
+        elif s == "hide":
+            pose, eyes, frame = self._hide_look()
         elif s == "typist":
             pose, eyes, frame = self._type_look()
         elif s == "beg":                       # rubs its head against the pointer, and waits
             asking = self.age % 2.4 < 1.3
             pose, eyes, frame = "walk" if asking else "sit", "happy" if asking else "open", int(self.clock * 5)
-        elif s == "tohome" or s == "call" and self.jog:
+        elif s in ("tohome", "tostage") or s == "call" and self.jog:
             pose, frame = "walk", int(self.clock * 14)
         elif s == "loaf":
             pose, eyes, frame = "lounge", self._blink_look(self._gaze(500)), int(self.clock * 0.7)
@@ -924,7 +942,7 @@ class Brain(Mischief, Clutter, Play, Touch, Habits, Attend):
             chewing = self.clock - self.chomped < 1.6
             eyes = "happy" if chewing or self.age % 5 > 3.5 else "open"
             bob = int(self.clock * 7) % 2 if chewing else 0
-        elif s in ("walk", "push"):
+        elif s in ("walk", "push", "shove"):
             pose = "walk"
             frame = int(self.clock * (14 if self.after == "cursor" else 7))
         elif s == "stalk":

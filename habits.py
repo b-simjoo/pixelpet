@@ -79,15 +79,15 @@ class Habits:
             return self.enter("knead", random.uniform(3, 5))
         self._settle_down()
 
-    def _settle_down(self):
-        """Round and round on the spot, down, curled up, and a last look at what the user does."""
+    def _settle_down(self, watch=None):
+        """Round and round on the spot, down, curled up, and a last look at what the user does, for so many seconds."""
         self.nest, t, way = [], random.uniform(0.1, 0.3), self.facing
         for n in range(random.choice((4, 5, 7, 8))):
             view, side = CIRCLE[n % 4]
             t += random.uniform(0.35, 0.6)
             self.nest.append((view, t, side * way))
         way = self.nest[-1][2]
-        self._lie(t, way, random.uniform(1.2, 2.5), random.uniform(6, 14) if self.cursor_still < 60 else random.uniform(2, 4))
+        self._lie(t, way, random.uniform(1.2, 2.5), watch or (random.uniform(6, 14) if self.cursor_still < 60 else random.uniform(2, 4)))
 
     def _lie(self, t, way, up, down):
         """Head up for so long, then down for so long with open eyes, then they fall shut."""

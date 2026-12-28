@@ -102,14 +102,7 @@ class Bridge(QObject, Controls):
 
     def load(self):
         self.seen = time.monotonic()
-        kwin = QDBusInterface("org.kde.KWin", "/Scripting", "org.kde.kwin.Scripting", self.bus)
-        kwin.call("unloadScript", WATCHER)
-        reply = kwin.call("loadScript", str(HERE / "bridge.js"), WATCHER).arguments()
-        if reply and isinstance(reply[0], int) and reply[0] >= 0:
-            QDBusInterface("org.kde.KWin", f"/Scripting/Script{reply[0]}", "org.kde.kwin.Script",
-                           self.bus).call("run")
-        else:
-            print("KWin did not load the bridge script:", reply, file=sys.stderr)
+        _run_in_kwin("loadScript", HERE / "bridge.js", WATCHER)
 
     def unload(self):
         QDBusInterface("org.kde.KWin", "/Scripting", "org.kde.kwin.Scripting",
@@ -309,6 +302,17 @@ def _scripting(name, *args):
     return kwin.call(name, *args).arguments()
 
 
+def _run_in_kwin(load, path, name):
+    """KWin numbers a script by how many it has, so one that is loaded again may get the number of another, and "run" at that number
+    reaches the other one: the pet was blind for good once KWin had been silent for a while. "start" runs all that are loaded and do not run yet."""
+    _scripting("unloadScript", name)
+    reply = _scripting(load, str(path), name)
+    if reply and isinstance(reply[0], int) and reply[0] >= 0:
+        _scripting("start")
+    else:
+        print(f"KWin did not load {name}:", reply, file=sys.stderr)
+
+
 def _fresh_copy():
     """KWin keeps every QML file it has read until logout, so each version gets a path of its own."""
     files = sorted(p for p in RIPPLE.parent.iterdir() if p.suffix in (".qml", ".png"))
@@ -322,13 +326,7 @@ def _fresh_copy():
 
 def load_ripple():
     """Start ripple.qml inside KWin. Without it portals still work, only the picture does not bend."""
-    unload_ripple()
-    reply = _scripting("loadDeclarativeScript", str(_fresh_copy()), SCRIPT)
-    if reply and isinstance(reply[0], int) and reply[0] >= 0:
-        QDBusInterface("org.kde.KWin", f"/Scripting/Script{reply[0]}", "org.kde.kwin.Script",
-                       QDBusConnection.sessionBus()).call("run")
-    else:
-        print("KWin did not load the ripple:", reply, file=sys.stderr)
+    _run_in_kwin("loadDeclarativeScript", _fresh_copy(), SCRIPT)
 
 
 def unload_ripple():

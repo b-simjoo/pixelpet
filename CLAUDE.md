@@ -11,7 +11,7 @@ A small pixel-art cat that lives on the user's windows. Runs on KDE Plasma
 - Screenshots of a desktop show private things: crop close to the pet, delete them afterwards.
 
 ## Map
-- No Qt, all behaviour: `brain.py` with the mixins `mischief.py`, `clutter.py`, `play.py`, `touch.py`, `habits.py` (what makes it a cat), `focus.py` (timer and what the cat does about it); `world.py`, `swing.py`.
+- No Qt, all behaviour: `brain.py` with the mixins `mischief.py`, `clutter.py`, `play.py`, `hide.py` (hide-and-seek), `touch.py`, `habits.py` (what makes it a cat), `focus.py` (timer and what the cat does about it), `show.py` (the "Show" buttons in the settings); `world.py`, `swing.py`.
 - Drawing: `sprites.py`, `toys.py` (text grids, one letter is two screen pixels), `fine.py` (turns them into real pixels: round edges, light, fur), `voice.py` (sounds), `portal.py`, `ball.py`. Windows and settings: `pet.py`, `panel.py`, `customize.py`, `update.py` (new versions).
 - `system/`: everything that depends on the desktop. `__init__.py` lists the interface; `linux.py`, `mac.py`, `windows.py`, and
   `controls.py` (what both can be asked from outside). Nothing outside `system/` may import D-Bus, gi, X11, PyObjC or win32.
@@ -21,13 +21,16 @@ A small pixel-art cat that lives on the user's windows. Runs on KDE Plasma
   A change there needs a review by both stores, so prefer to fix things in `web.py`. If it tells more, `PRIVACY.md`, `chrome/welcome.html` and the stores must say so.
 - `browsers.py` writes the files by which browsers find `host.py`, when the pet starts. `CHROME_IDS`: Chrome lets only these in; the store gives its own ID.
 - `docs/store/README.md`: texts, pictures and steps for the three stores. Stores take a version number only once.
-- `docs/banner.py` draws the README's banner, `docs/scenes.py [name ...]` films what the pet can do: the real brain and drawing on a made-up desktop
-  (both need Pillow). Run them again when the cat looks or acts differently.
+- `docs/banner.py` draws the README's banner, `docs/social.py` the picture for links (uploaded by hand: GitHub, Settings, Social preview), `docs/scenes.py [name ...]` films what the pet can do: the real brain and drawing on a made-up desktop
+  (all need Pillow). Run them again when the cat looks or acts differently.
 - `vscode/`: the extension; `build.py` packs it without Node, releases use Microsoft's `vsce`. It finds the pet at `$XDG_RUNTIME_DIR/pixelpet.sock` or `/tmp/pixelpet.sock`.
 
 ## Settings
 A setting is a key in `DEFAULTS` (`pet.py`), a row in `panel.py`, and a line in `Pet.apply`. How often or how much: `levels`, 1 to 5,
-read with `Brain.much`. Code asks `Pet.wants(key)`, never `settings[key]`: focus switches things off for a while (`PAUSED`).
+read with `Brain.much`. It also needs `_show_<key>` in `show.py`; `tests/test_show.py` wants it. Code asks `Pet.wants(key)`, never `settings[key]`: focus switches things off for a while (`PAUSED`).
+- `show.py`: the cat does it at once, also when it is off. What a show lends itself goes into `returns` and is given back however it ends. It bothers only the settings
+  window (`OWN`, which `Controls.with_settings` puts among the windows, movable only in a show), never a window of the user, and never deletes text.
+- `NEW` in `panel.py`: settings with a "New" mark, and the version that brings them; the next minor version drops the mark by itself. Only what the owner asks for.
 
 ## Updates
 `update.py` asks GitHub's `releases/latest` a minute after the start and then daily (`updates`), and downloads on a click; it never starts or installs anything by itself. `system.package()` says
@@ -39,9 +42,12 @@ size and `digest` that GitHub names. `told` keeps it to one message for each ver
 - Never vertically up a wall: it jumps. `jump()` gets ready (`ready`: crouch, aim, stretch), `_leap()` flies. A jump goes wrong now and
   then (`clumsy`), and always when the window it aims at closes or moves meanwhile (`flop`): then it falls, whatever "roam" says.
 - Portals: the eyes glow, the portals open, then the cat walks through; `cut` and `twin` show each half where it is.
+- Pushing: from the floor (`push` in `_walk`), and with "roam", when it is hardly ever down there, as a mission like dragging (`shove`).
 - Hunting must keep working while it roams (`_prey_near` in `step`) and without being teased (`PROWL`): `tests/test_often.py`.
 - The ball bounces off the edges of windows and buttons by chance (`_meets` in `play.py`): after a hit rather a miss, and the other way round. What it
   missed it flies past until it is clear of it (`front`); where it bounced it also comes to rest (`firm`). Floor and docks always stop it.
+- Hide-and-seek (`hide.py`): the pet's window stays above all others; what of the cat lies inside `veil`, the window it hides behind, is not drawn and takes no click.
+  After a fright it waits `START` seconds before it ducks, else no click could ever find it.
 - Under the wheel (`beg` in `mischief.py`, off at first): the user scrolls, the cat comes under the pointer, and the wheel pets it for `ENOUGH` seconds at most. A click, or the pointer moving off, sends it
   away; while it hurries off (`off_until`) neither holds it up. `scrolled()` is told by `web.py` (the page moved), on Linux by `elements.py` (scroll bars; each notch is one message in Kate, Dolphin, Konsole),
   on macOS by the time since the last scroll. Not noticed: VS Code on Linux and Windows, and on Windows everything but web pages (raw input would tell).
@@ -66,6 +72,8 @@ containers, `tests/setup_windows.py`), and makes a release from a tag `v*`, whic
 `FROZEN` in `system/linux.py`: `elements.py` runs with the system's `python3`). A new file of the program must be in `stage()` and, if it is not Python, in `appimage()`.
 `build_windows.py --installer`: `dist/PixelPet`, with `PixelPetBrowser.exe` as the browsers' helper (elsewhere the frozen pet is it itself: `browsers.called`), and the installer from `build_windows.iss`, which asks a running
 cat to go (`--tell quit`) and takes the autostart entry away again.
+KWin's scripts (`bridge.js`, `ripple/`) are loaded again when KWin has been silent for 8 s. Never start one by its number (`_run_in_kwin`): two may have the same.
+If windows do not move, look first whether `--tell look` follows the pointer.
 Talk to a running pet on Linux: `python3 pet.py --tell status`, as on the other systems.
 
 ## macOS

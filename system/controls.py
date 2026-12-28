@@ -7,6 +7,7 @@ from PyQt6.QtCore import QCoreApplication, QTimer
 from PyQt6.QtNetwork import QSslSocket
 
 from play import FISH, YARN
+from show import OWN
 from version import VERSION
 
 COMMANDS = ("status", "portal", "mess", "toss", "look", "focus", "settings", "quit")
@@ -27,15 +28,37 @@ class Controls:
         self.panel = lambda: None       # opens the settings
         self.music = lambda: None
         self.fast = lambda: False       # someone else needs the pointer to be smooth
+        self.settings_now = lambda: None        # the settings window as one of the windows, or None while it is closed
+        self.move_settings = lambda order: None
 
     def feed(self, data):
         """New window geometry; the answer may move a window and says how soon to report again."""
         self.seen = time.monotonic()
-        data["w"] = [w for w in data["w"] if w["pid"] != self.pid]
+        data["w"] = self.with_settings(data["w"])
         self.world.update(data)
         reply = self.brain.take_command() or {}
-        reply["tick"] = 16 if self.fast() or self.brain.state in ("stalk", "pounce", "hang", "tug", "push") else 50
+        if reply.get("id") == OWN:          # we can do that ourselves, on every system
+            self.move_settings(reply)
+            reply = {}
+        reply["tick"] = 16 if self.fast() or self.brain.state in ("stalk", "pounce", "hang", "tug", "push", "shove") else 50
         return reply
+
+    def with_settings(self, wins):
+        """Our own windows are the cat and its things and do not count, except the settings: these are a window like any other."""
+        own, others = self.settings_now(), [w for w in wins if w["pid"] != self.pid]
+        if not own:
+            return others
+        x, y, w, h = own["g"]
+        off = lambda v: max(abs(v["g"][0] + v["g"][2] / 2 - x - w / 2), abs(v["g"][1] + v["g"][3] / 2 - y - h / 2), abs(v["g"][2] - w), abs(v["g"][3] - h))
+        same = min((v for v in wins if v["pid"] == self.pid), key=off, default=None)
+        if same and off(same) < 70:         # what the system says counts: frames, and which one is above
+            at = sum(v["pid"] != self.pid for v in wins[:wins.index(same)])
+            own.update(g=same["g"], cg=same["cg"])
+        elif own["active"]:
+            at = max((i + 1 for i, v in enumerate(others) if v["kind"] == "win"), default=0)
+        else:
+            return others
+        return [*others[:at], own, *others[at:]]
 
     # where there is no D-Bus: self.server is a QLocalServer, one JSON list per line in, one answer per line out
     def accept(self):
